@@ -101,3 +101,17 @@ set_target_properties(ClipboardHistory PROPERTIES
     MACOSX_BUNDLE TRUE
     AUTORCC ON
 )
+
+include(CTest)
+if(BUILD_TESTING)
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-scratch")
+    foreach(test_name IN ITEMS history_repository_test image_store_test)
+        add_executable(${test_name} "tests/${test_name}.cpp")
+        target_include_directories(${test_name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+        target_link_libraries(${test_name} PRIVATE Qt6::Core Qt6::Gui Qt6::Sql)
+        add_test(NAME ${test_name} COMMAND ${test_name})
+        set_tests_properties(${test_name} PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-scratch")
+    endforeach()
+    target_sources(history_repository_test PRIVATE src/core/history/history_repository.cpp)
+    target_sources(image_store_test PRIVATE src/core/history/image_store.cpp)
+endif()

@@ -1,0 +1,26 @@
+name: Windows build and test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.11.1'
+          arch: win64_msvc2022_64
+          cache: true
+      - name: Configure
+        shell: pwsh
+        run: cmake --preset qt-relwithdebinfo -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+      - name: Build
+        shell: pwsh
+        run: cmake --build build/relwithdebinfo --parallel 5
+      - name: Test
+        shell: pwsh
+        run: ctest --test-dir build/relwithdebinfo --output-on-failure
