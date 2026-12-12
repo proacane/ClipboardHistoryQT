@@ -115,3 +115,14 @@ if(BUILD_TESTING)
     target_sources(history_repository_test PRIVATE src/core/history/history_repository.cpp)
     target_sources(image_store_test PRIVATE src/core/history/image_store.cpp)
 endif()
+
+# Standalone synthetic benchmark: never links clipboard capture or app startup.
+if(BUILD_TESTING AND WIN32)
+    add_executable(isolated_benchmark tools/isolated_benchmark.cpp
+        src/core/history/history_repository.cpp src/core/history/image_store.cpp)
+    target_include_directories(isolated_benchmark PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(isolated_benchmark PRIVATE Qt6::Core Qt6::Gui Qt6::Sql Qt6::Quick psapi)
+    target_compile_definitions(isolated_benchmark PRIVATE BENCHMARK_BUILD_TYPE="${CMAKE_BUILD_TYPE}")
+    add_test(NAME isolated_benchmark_smoke COMMAND isolated_benchmark --smoke)
+    set_tests_properties(isolated_benchmark_smoke PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
