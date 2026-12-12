@@ -237,12 +237,8 @@ void HistoryModel::copyItem(int row)
     m_pendingCopyIds.enqueue(entryId);
 }
 
-void HistoryModel::setSourceMissing(qint64 entryId, bool missing, const QStringList &paths)
+void HistoryModel::updateSourceState(qint64 entryId, bool missing, const QStringList &paths)
 {
-    if (entryId <= 0)
-        return;
-
-    const bool changed = m_missingSourceIds.contains(entryId) != missing;
     if (!paths.isEmpty())
         m_sourcePaths.insert(entryId, paths);
     if (missing) {
@@ -250,6 +246,15 @@ void HistoryModel::setSourceMissing(qint64 entryId, bool missing, const QStringL
     } else {
         m_missingSourceIds.remove(entryId);
     }
+}
+
+void HistoryModel::setSourceMissing(qint64 entryId, bool missing, const QStringList &paths)
+{
+    if (entryId <= 0)
+        return;
+
+    const bool changed = m_missingSourceIds.contains(entryId) != missing;
+    updateSourceState(entryId, missing, paths);
     refreshSourceDirectoryWatches();
 
     if (changed) {
@@ -309,11 +314,16 @@ void HistoryModel::onPageReady(const HistoryPreviewPage &page)
             m_totalCountNeedsRefresh = false;
         }
         if (!page.entries.isEmpty()) {
+            bool hasPaths = false;
             for (const HistoryPreview &entry : page.entries) {
                 if (entry.kind != QStringLiteral("path"))
                     continue;
-                setSourceMissing(entry.id, entry.sourceMissing, entry.sourcePaths);
+                updateSourceState(entry.id, entry.sourceMissing, entry.sourcePaths);
+                hasPaths = true;
             }
+            // New rows have no observers yet. Reconcile directory watches once per page.
+            if (hasPaths)
+                refreshSourceDirectoryWatches();
             const int first = m_entries.size();
             const int last = first + page.entries.size() - 1;
             beginInsertRows({}, first, last);

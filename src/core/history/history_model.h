@@ -101,6 +101,7 @@ private:
     void setLoading(bool loading);
     void setHasError(bool hasError);
     void setTotalCount(qint64 count);
+    void updateSourceState(qint64 entryId, bool missing, const QStringList &paths);
     void setSourceMissing(qint64 entryId, bool missing, const QStringList &paths = {});
     void refreshSourceDirectoryWatches();
     void requestNextPage();

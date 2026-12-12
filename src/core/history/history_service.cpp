@@ -70,8 +70,14 @@ HistoryRecordResult HistoryService::record(const HistoryCapture& capture)
 
     HistoryRecordResult result;
     const RepositoryStatus status = m_repository.recordOrIncrement(entry, result.id, result.incremented);
-    if (!status)
+    if (!status) {
         result.status = {HistoryServiceError::RepositoryFailure, status.error};
+        if (!entry.imageRef.isEmpty()) {
+            bool inUse = true;
+            if (m_repository.hasImageReference(entry.imageRef, inUse) && !inUse)
+                m_imageStore.remove(entry.imageRef);
+        }
+    }
     return result;
 }
 

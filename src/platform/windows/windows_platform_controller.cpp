@@ -527,6 +527,7 @@ bool WindowsPlatformController::copyPlainText(const QString &text)
 void WindowsPlatformController::acceptConnections()
 {
     while (QLocalSocket *socket = m_server.nextPendingConnection()) {
+        QTimer::singleShot(5000, socket, [socket] { socket->abort(); });
         connect(socket, &QLocalSocket::readyRead, this, [this, socket] {
             const QByteArray request = socket->readAll().trimmed();
             if (request == "show")

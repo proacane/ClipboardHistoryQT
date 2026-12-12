@@ -1,12 +1,11 @@
 #include "image_store.h"
 
-#include <QBuffer>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QImageWriter>
-#include <QSaveFile>
+#include <QTemporaryFile>
 #include <QThread>
 
 #include <utility>
@@ -36,15 +35,20 @@ ImageStoreStatus ImageStore::store(const QImage &image)
     if (!QDir().mkpath(m_imagesDirectory))
         return failure(ImageStoreError::DirectoryUnavailable);
 
-    QByteArray encoded;
-    QBuffer buffer(&encoded);
-    if (!buffer.open(QIODevice::WriteOnly))
-        return failure(ImageStoreError::EncodeFailed);
-    QImageWriter writer(&buffer, "png");
+    // Keep the PNG off the heap and publish it on the same volume only after hashing.
+    QTemporaryFile output(QDir(m_imagesDirectory).filePath(QStringLiteral(".capture-XXXXXX")));
+    if (!output.open())
+        return failure(ImageStoreError::WriteFailed);
+    QImageWriter writer(&output, "png");
     if (!writer.write(image))
         return failure(ImageStoreError::EncodeFailed);
+    if (!output.flush() || !output.seek(0))
+        return failure(ImageStoreError::WriteFailed);
 
-    const QByteArray digest = QCryptographicHash::hash(encoded, QCryptographicHash::Sha256);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (!hash.addData(&output))
+        return failure(ImageStoreError::ReadFailed);
+    const QByteArray digest = hash.result();
     const QString reference = QString::fromLatin1(digest.toHex());
     const QString filePath = QDir(m_imagesDirectory).filePath(reference + QStringLiteral(".png"));
     QFile existing(filePath);
@@ -59,20 +63,9 @@ ImageStoreStatus ImageStore::store(const QImage &image)
             : failure(ImageStoreError::HashConflict);
     }
 
-    QSaveFile output(filePath);
-    if (!output.open(QIODevice::WriteOnly))
+    if (!output.rename(filePath))
         return failure(ImageStoreError::WriteFailed);
-    qsizetype offset = 0;
-    while (offset < encoded.size()) {
-        const qint64 written = output.write(encoded.constData() + offset, encoded.size() - offset);
-        if (written <= 0) {
-            output.cancelWriting();
-            return failure(ImageStoreError::WriteFailed);
-        }
-        offset += written;
-    }
-    if (!output.commit())
-        return failure(ImageStoreError::WriteFailed);
+    output.setAutoRemove(false);
     return {ImageStoreError::None, reference};
 }
 
