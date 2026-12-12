@@ -102,7 +102,7 @@ ImageStoreStatus ImageStore::remove(const QString &reference) const
         : failure(ImageStoreError::RemoveFailed);
 }
 
-bool ImageStore::isValidReference(const QString &reference) const
+bool ImageStore::isValidReference(const QString &reference)
 {
     if (reference.size() != 64)
         return false;

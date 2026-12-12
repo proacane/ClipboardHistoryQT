@@ -102,6 +102,32 @@ static void seed(const QString &path, int count)
     }
     QSqlDatabase::removeDatabase(connection);
 }
+void measureDeepPaging(const QString &databasePath)
+{
+    constexpr int RowCount = 1000000;
+    constexpr int Limit = 50;
+    constexpr int Offset = RowCount - Limit;
+    { HistoryRepository repo(databasePath); require(bool(repo.initialize()), "paging schema"); }
+    seed(databasePath, RowCount);
+    HistoryRepository repo(databasePath);
+    require(bool(repo.initialize()), "paging initialize");
+    const auto previous = repo.previewPage(Offset - 1, 1);
+    require(bool(previous.status) && previous.entries.size() == 1, "paging previous row");
+    const auto &last = previous.entries.front();
+    const HistoryPageCursor cursor{last.createdAtMsUtc, last.id};
+    const auto check = [](const HistoryPreviewPage &page) {
+        require(bool(page.status) && page.entries.size() == Limit, "paging result");
+        for (qsizetype i = 0; i < page.entries.size(); ++i)
+            require(page.entries.at(i).id == Limit - i, "paging exact IDs");
+    };
+    const auto byOffset = [&](int) { check(repo.previewPage(Offset, Limit)); };
+    const auto byCursor = [&](int) { check(repo.previewPage(0, Limit, {}, {}, false, cursor)); };
+    byOffset(0);
+    byCursor(0);
+    measure(QStringLiteral("paging/offset"), 7, byOffset);
+    measure(QStringLiteral("paging/cursor"), 7, byCursor);
+}
+
 int main(int argc, char **argv)
 {
     // Set before QApplication: no platform clipboard or normal application startup.
@@ -111,14 +137,23 @@ int main(int argc, char **argv)
     QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
     QGuiApplication app(argc, argv); QStandardPaths::setTestModeEnabled(true);
     const auto args = app.arguments();
-    if (args.size() != 2 || (args[1] != "--smoke" && args[1] != "--full")) { std::fprintf(stderr,"用法：isolated_benchmark --smoke|--full\n"); return 2; }
+    if (args.size() != 2 || (args[1] != "--smoke" && args[1] != "--full" && args[1] != "--paging")) { std::fprintf(stderr,"用法：isolated_benchmark --smoke|--full|--paging\n"); return 2; }
     const bool full = args[1] == "--full";
-    if (full && QStringLiteral(BENCHMARK_BUILD_TYPE) != "Release") { std::fprintf(stderr,"完整基准必须使用 Release 构建\n"); return 2; }
+    const bool pagingOnly = args[1] == "--paging";
+    if ((full || pagingOnly) && QStringLiteral(BENCHMARK_BUILD_TYPE) != "Release") { std::fprintf(stderr,"完整基准必须使用 Release 构建\n"); return 2; }
     QElapsedTimer overall; overall.start(); QJsonArray fixtures; QJsonArray windowCheckpoints;
     const auto baseline = resources();
     try {
         QDir base(QCoreApplication::applicationDirPath()); require(base.mkpath("benchmark-scratch"), "scratch directory");
         QTemporaryDir scratch(base.filePath("benchmark-scratch/run-XXXXXX")); require(scratch.isValid(), "temporary directory");
+        if (pagingOnly) {
+            measureDeepPaging(scratch.filePath(QStringLiteral("paging.sqlite")));
+            require(scratch.remove(), "paging scratch cleanup");
+            const auto json = QJsonDocument(QJsonObject{{"status", "ok"}, {"mode", "paging"},
+                                                        {"measurements", measurements}}).toJson();
+            std::fwrite(json.constData(), 1, json.size(), stdout);
+            return 0;
+        }
         const auto sizes = full ? QVector<int>{10000,100000,500000,1000000} : QVector<int>{1000};
         const int repeats = full ? 7 : 3;
         for (int count : sizes) {

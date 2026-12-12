@@ -16,3 +16,12 @@
 - 用户指定 Release 配置、构建、CTest 成功，3/3 测试通过；新增 smoke 验证真实结果、中文搜索、截断、完整文本/像素及去重。输出契约测试通过有效结果与七项损坏结果拒绝测试；实测 1 秒上限返回失败并终止本次基准，仅清理其新增夹具。正常基准夹具已清空。
 - 自审修复窗口异步 QML 导入的等待时序，并将资源采样移出 CPU/墙钟工作计时；废弃首轮 CPU 数据，重跑后记录。两轮完整基准合计约 410 秒，加 smoke 与超时检查仍少于 15 分钟。未调用代理、未提交或推送。
 - 剩余缺口：仅合成负载、暖缓存、7 次搜索样本；批量 SQL 填充不代表真实写入吞吐；短查询 CPU 受 Windows 时间粒度限制；窗口模拟不覆盖 Main.qml、HistoryModel、任务队列、GPU 帧率或长期泄漏。PNG 重复图仍需重新编码，百万条无命中接近 1 秒，本阶段未优化这些行为。原始 JSON 留在 build/performance/20261212-164745-8642798，清理 build 后需重跑；超时可能留下该次夹具。
+
+## 2026-12-13 性能优化与队列关停
+
+- **搜索与计数**。Qt 6.11.1 MinGW Release，同机两轮完整合成基准各通过 28 项。百万条暖缓存的 7 次采样中位数，无命中 988.594 → 781.565 ms，中文稀疏词 49.091 → 37.256 ms，重复请求总数 101.187 → 0.309 ms。搜索沿用原子串匹配、ASCII 大小写规则与倒序，计数缓存检测本连接写入及其他连接提交。首次计数或失效后仍需扫描，无命中搜索仍可能扫描全档。[优化前](../build/performance/20261212-165730-4954599/results.json) · [优化后](../build/performance/20261212-171253-2750425/results.json)
+- **分页**。界面继续翻页使用上一页末行的时间戳和 ID，通过现有排序索引定位。保留 OFFSET 接口。百万条中同一个 50 条末页，以已取得的游标对比原 OFFSET，7 次暖缓存中位数 137.820 → 0.259 ms，逐条验证 ID 与倒序。在仓库根运行 `build/release/isolated_benchmark.exe --paging` 可复测。[分页样本](../build/stage-optimization/paging.json)
+- **预览内存**。100% 缩放下，折叠长图按可见高度裁剪，宽图保留原比例。8 张 480×3600 合成 PNG，预览宽 400，每种方式 5 次独立进程，解码像素按 RGBA 估算 36.621 → 1.172 MiB，准备就绪后的 Windows 工作集增量中位数 39.852 → 4.320 MiB，未测解码瞬时峰值。离屏测试覆盖长图、宽图、小图、展开及 200% 缩放。展开和缩放显示器沿用 Qt 原有完整解码路径。[预览样本](../build/stage-optimization/cache.log)
+- **队列关停**。Windows 退出先停止接收任务，仅跳过待执行的分页，工作线程按顺序处理已接收的写入并关闭后退出。5 万条合成历史、12 个待执行分页、两条记录及一条备注，5 次中位数 568.989 → 49.078 ms，两种模式重开均读回写入。析构回归另验证满队列、收藏、备注及 PNG 像素。正在运行的查询仍要结束，磁盘写入失败、进程被强杀及系统断电未纳入验证。[关停样本](../build/stage-optimization/queue.log)
+- **验证**。`cmake --preset qt-release`、`cmake --build build/release -j 5`、`ctest --test-dir build/release --output-on-failure` 均成功，6/6 通过，队列测试连续通过 20 次。夹具均位于 build，正常结束后已清理。验证使用离屏组件及合成数据，未运行主程序或接触真实剪贴板与历史。[Release 日志](../build/stage-optimization/release-verification.log) · [重复测试日志](../build/stage-optimization/queue-repeat.log)
+- **复测**。在 `build/release/test-scratch` 分别运行 `../history_image_preview_test.exe --benchmark-baseline` 和 `--benchmark`，以及 `../history_task_queue_test.exe --benchmark-drain` 和 `--benchmark-skip`。每组交替运行 5 次取中位数。清理 build 后需重新采样。

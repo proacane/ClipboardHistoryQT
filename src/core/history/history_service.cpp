@@ -90,11 +90,12 @@ HistoryPage HistoryService::page(qint64 offset, qint64 limit)
 
 HistoryPreviewPage HistoryService::previewPage(qint64 offset, qint64 limit,
                                                 const QString &search, const QString &kind,
-                                                bool includeTotalCount)
+                                                bool includeTotalCount,
+                                                std::optional<HistoryPageCursor> after)
 {
     if (QThread::currentThread() != m_ownerThread)
         return {{RepositoryError::WrongThread}, {}};
-    auto page = m_repository.previewPage(offset, limit, search, kind, includeTotalCount);
+    auto page = m_repository.previewPage(offset, limit, search, kind, includeTotalCount, after);
     for (auto &entry : page.entries) {
         if (entry.kind == QStringLiteral("path"))
             entry.sourceMissing = sourceFilesMissing(entry.sourcePaths);

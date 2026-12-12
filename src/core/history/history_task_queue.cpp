@@ -50,7 +50,7 @@ HistoryTaskQueue::HistoryTaskQueue(QString databaseFilePath, QString imagesDirec
             Qt::QueuedConnection);
     connect(m_worker, &HistoryWorker::legacyImportCompleted, this, &HistoryTaskQueue::onLegacyImportCompleted,
             Qt::QueuedConnection);
-    connect(m_worker, &HistoryWorker::stopped, this, &HistoryTaskQueue::onStopped,
+    connect(&m_thread, &QThread::finished, this, &HistoryTaskQueue::stopped,
             Qt::QueuedConnection);
     connect(&m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
     m_thread.start();
@@ -58,7 +58,7 @@ HistoryTaskQueue::HistoryTaskQueue(QString databaseFilePath, QString imagesDirec
 
 HistoryTaskQueue::~HistoryTaskQueue()
 {
-    shutdown();
+    shutdown(ShutdownMode::SkipPendingPages);
     m_thread.wait();
 }
 
@@ -84,11 +84,11 @@ HistoryTaskQueue::SubmitResult HistoryTaskQueue::submit(const HistoryCapture &ca
 }
 
 bool HistoryTaskQueue::requestPage(qint64 offset, qint64 limit, QString search, QString kind,
-                                   bool includeTotalCount)
+                                   bool includeTotalCount, std::optional<HistoryPageCursor> after)
 {
-    if (!m_ready || m_stopping || offset < 0 || limit <= 0 || limit > 200)
+    if (!m_ready || m_stopping || offset < 0 || limit <= 0 || limit > 200 || (after && offset != 0))
         return false;
-    emit pageRequested(offset, limit, search, kind, includeTotalCount);
+    emit pageRequested(offset, limit, search, kind, includeTotalCount, after);
     return true;
 }
 
@@ -165,12 +165,15 @@ bool HistoryTaskQueue::importLegacy(QString databaseFilePath, QString imagesDire
     return true;
 }
 
-void HistoryTaskQueue::shutdown()
+void HistoryTaskQueue::shutdown(ShutdownMode mode)
 {
     if (m_stopping)
         return;
     m_stopping = true;
     m_ready = false;
+    if (mode == ShutdownMode::SkipPendingPages)
+        m_thread.requestInterruption();
+    // A queued stop follows all previously accepted writes on the worker thread.
     emit shutdownRequested();
 }
 
@@ -193,11 +196,6 @@ void HistoryTaskQueue::onLegacyImportCompleted(const HistoryLegacyImportResult &
 {
     m_legacyImportPending = false;
     emit legacyImportCompleted(result);
-}
-
-void HistoryTaskQueue::onStopped()
-{
-    emit stopped();
 }
 
 } // namespace ClipboardHistory::Core

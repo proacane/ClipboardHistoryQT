@@ -1999,18 +1999,14 @@ ApplicationWindow {
                                ? Math.max(180, imagePreview.implicitHeight) : 96)
                             : 0
                         clip: true
-                        Image {
+                        HistoryImagePreview {
                             id: imagePreview
                             anchors.left: parent.left
                             anchors.top: parent.top
                             width: parent.width
                             height: expanded && status === Image.Ready ? implicitHeight : parent.height
-                            source: imageUrl
-                            sourceSize.width: Math.max(1, Math.round(width))
-                            fillMode: expanded ? Image.PreserveAspectFit : Image.PreserveAspectCrop
-                            verticalAlignment: Image.AlignTop
-                            asynchronous: true
-                            cache: true
+                            expanded: entryCard.expanded
+                            imageFile: imageUrl
                             onStatusChanged: if (status === Image.Error) window.showStatusMessage("图片文件已丢失，无法预览。")
                         }
                         Text {

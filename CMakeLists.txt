@@ -36,6 +36,7 @@ qt_add_qml_module(ClipboardHistory
     VERSION 1.0
     QML_FILES
         src/ui/Main.qml
+        src/ui/HistoryImagePreview.qml
         src/ui/ThemePalette.js
 )
 
@@ -105,7 +106,7 @@ set_target_properties(ClipboardHistory PROPERTIES
 include(CTest)
 if(BUILD_TESTING)
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-scratch")
-    foreach(test_name IN ITEMS history_repository_test image_store_test)
+    foreach(test_name IN ITEMS history_repository_test image_store_test history_task_queue_test)
         add_executable(${test_name} "tests/${test_name}.cpp")
         target_include_directories(${test_name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
         target_link_libraries(${test_name} PRIVATE Qt6::Core Qt6::Gui Qt6::Sql)
@@ -114,6 +115,29 @@ if(BUILD_TESTING)
     endforeach()
     target_sources(history_repository_test PRIVATE src/core/history/history_repository.cpp)
     target_sources(image_store_test PRIVATE src/core/history/image_store.cpp)
+    target_sources(history_task_queue_test PRIVATE
+        src/core/history/history_task_queue.cpp
+        src/core/history/history_worker.cpp
+        src/core/history/history_service.cpp
+        src/core/history/history_repository.cpp
+        src/core/history/image_store.cpp
+        src/core/import/legacy_importer.cpp)
+    set_tests_properties(history_task_queue_test PROPERTIES TIMEOUT 30)
+
+    add_executable(history_image_preview_test tests/history_image_preview_test.cpp
+        src/core/history/image_store.cpp)
+    target_include_directories(history_image_preview_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(history_image_preview_test PRIVATE Qt6::Quick)
+    target_compile_definitions(history_image_preview_test PRIVATE
+        HISTORY_PREVIEW_QML="${CMAKE_CURRENT_SOURCE_DIR}/src/ui/HistoryImagePreview.qml")
+    if(WIN32)
+        target_link_libraries(history_image_preview_test PRIVATE psapi)
+    endif()
+    add_test(NAME history_image_preview_test COMMAND history_image_preview_test)
+    add_test(NAME history_image_preview_hidpi_test COMMAND history_image_preview_test)
+    set_tests_properties(history_image_preview_test history_image_preview_hidpi_test PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-scratch" TIMEOUT 45)
+    set_tests_properties(history_image_preview_hidpi_test PROPERTIES ENVIRONMENT "HISTORY_PREVIEW_TEST_SCALE=2")
 endif()
 
 # Standalone synthetic benchmark: never links clipboard capture or app startup.

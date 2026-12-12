@@ -35,9 +35,9 @@ public:
     ImageStoreStatus store(const QImage &image);
     ImageStoreStatus load(const QString &reference, QImage &image) const;
     ImageStoreStatus remove(const QString &reference) const;
+    static bool isValidReference(const QString &reference);
 
 private:
-    bool isValidReference(const QString &reference) const;
 
     QString m_imagesDirectory;
     QThread *m_ownerThread;

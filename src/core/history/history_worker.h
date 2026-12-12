@@ -18,7 +18,8 @@ public slots:
     void initialize();
     void record(const HistoryCapture &capture);
     void requestPage(qint64 offset, qint64 limit, const QString &search, const QString &kind,
-                     bool includeTotalCount);
+                     bool includeTotalCount,
+                     std::optional<ClipboardHistory::Core::HistoryPageCursor> after);
     void loadEntry(qint64 id);
     void copyEntry(qint64 id);
     void setFavorite(qint64 id, bool favorite);
@@ -40,7 +41,6 @@ signals:
     void mutationCompleted(const ClipboardHistory::Core::HistoryMutationResult &result);
     void retentionCompleted(const ClipboardHistory::Core::HistoryMutationResult &result);
     void legacyImportCompleted(const ClipboardHistory::Core::HistoryLegacyImportResult &result);
-    void stopped();
 
 private:
     void scheduleRetention();
@@ -61,6 +61,7 @@ Q_DECLARE_METATYPE(ClipboardHistory::Core::HistoryCapture)
 Q_DECLARE_METATYPE(ClipboardHistory::Core::HistoryServiceStatus)
 Q_DECLARE_METATYPE(ClipboardHistory::Core::HistoryRecordResult)
 Q_DECLARE_METATYPE(ClipboardHistory::Core::HistoryPreviewPage)
+Q_DECLARE_METATYPE(std::optional<ClipboardHistory::Core::HistoryPageCursor>)
 Q_DECLARE_METATYPE(ClipboardHistory::Core::HistoryCopyResult)
 Q_DECLARE_METATYPE(ClipboardHistory::Core::HistoryMutationResult)
 Q_DECLARE_METATYPE(ClipboardHistory::Core::HistoryLegacyImportResult)

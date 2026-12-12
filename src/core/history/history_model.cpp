@@ -138,7 +138,7 @@ QHash<int, QByteArray> HistoryModel::roleNames() const
 
 bool HistoryModel::canFetchMore(const QModelIndex &parent) const
 {
-    return !parent.isValid() && m_hasMore && !m_loading;
+    return !parent.isValid() && m_hasMore && !m_loading && m_queue && !m_queue->isStopping();
 }
 
 void HistoryModel::fetchMore(const QModelIndex &parent)
@@ -149,6 +149,8 @@ void HistoryModel::fetchMore(const QModelIndex &parent)
 
 void HistoryModel::refresh()
 {
+    if (m_queue && m_queue->isStopping())
+        return;
     if (m_loading) {
         m_refreshPending = true;
         return;
@@ -305,6 +307,11 @@ void HistoryModel::loadEntry(qint64 id)
 
 void HistoryModel::onPageReady(const HistoryPreviewPage &page)
 {
+    if (page.status.error == RepositoryError::Cancelled) {
+        m_hasMore = m_refreshPending = false;
+        setLoading(false);
+        return;
+    }
     if (!page.status) {
         m_hasMore = false;
         setHasError(true);
@@ -462,8 +469,12 @@ void HistoryModel::requestNextPage()
 {
     setLoading(true);
     const bool includeTotalCount = m_totalCount < 0 || m_totalCountNeedsRefresh;
-    if (!m_queue || !m_queue->requestPage(m_entries.size(), PageSize, m_search, m_kind,
-                                          includeTotalCount)) {
+    std::optional<HistoryPageCursor> after;
+    if (!m_entries.isEmpty()) {
+        const auto &last = m_entries.constLast();
+        after = HistoryPageCursor{last.createdAtMsUtc, last.id};
+    }
+    if (!m_queue || !m_queue->requestPage(0, PageSize, m_search, m_kind, includeTotalCount, after)) {
         setLoading(false);
         m_hasMore = false;
         setHasError(true);

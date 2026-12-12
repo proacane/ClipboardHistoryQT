@@ -21,7 +21,8 @@ public:
 
     SubmitResult submit(const HistoryCapture &capture);
     bool requestPage(qint64 offset, qint64 limit, QString search = {}, QString kind = {},
-                     bool includeTotalCount = false);
+                     bool includeTotalCount = false,
+                     std::optional<HistoryPageCursor> after = std::nullopt);
     bool loadEntry(qint64 id);
     bool requestCopy(qint64 id);
     bool setFavorite(qint64 id, bool favorite);
@@ -32,7 +33,9 @@ public:
     bool setMaximumEntries(int maximum);
     static constexpr int maxRetentionHours() { return 24 * 3650; }
     bool importLegacy(QString databaseFilePath, QString imagesDirectory);
-    void shutdown();
+    enum class ShutdownMode { DrainAll, SkipPendingPages };
+    void shutdown(ShutdownMode mode = ShutdownMode::DrainAll);
+    bool isStopping() const { return m_stopping; }
     static constexpr int maxOutstandingTasks() { return 32; }
     static constexpr qsizetype maxOutstandingBytes() { return 64 * 1024 * 1024; }
 
@@ -42,7 +45,8 @@ signals:
     void initializeRequested();
     void recordRequested(const ClipboardHistory::Core::HistoryCapture &capture);
     void pageRequested(qint64 offset, qint64 limit, const QString &search, const QString &kind,
-                       bool includeTotalCount);
+                       bool includeTotalCount,
+                       std::optional<ClipboardHistory::Core::HistoryPageCursor> after);
     void entryLoadRequested(qint64 id);
     void copyRequested(qint64 id);
     void favoriteRequested(qint64 id, bool favorite);
@@ -66,7 +70,6 @@ private slots:
     void onInitialized(const ClipboardHistory::Core::HistoryServiceStatus &status);
     void onRecordCompleted(const ClipboardHistory::Core::HistoryRecordResult &result);
     void onLegacyImportCompleted(const ClipboardHistory::Core::HistoryLegacyImportResult &result);
-    void onStopped();
 
 private:
     QThread m_thread;

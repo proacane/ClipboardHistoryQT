@@ -57,6 +57,7 @@ signals:
     void capturePausedChanged();
     void pauseToggleRequested();
     void settingsRequested();
+    void quitRequested();
     void hotkeyRegistrationFailed(const QString &error);
 
 private slots:

@@ -1,5 +1,6 @@
 #include "../core/settings/app_paths.h"
 #include "graphics_cache.h"
+#include "../ui/history_thumbnail_provider.h"
 #include "../core/history/clipboard_capture.h"
 #include "../core/history/history_model.h"
 #ifdef Q_OS_WIN
@@ -111,6 +112,22 @@ int main(int argc, char *argv[])
     ClipboardHistory::Core::HistoryModel historyModel(
         &historyQueue, ClipboardHistory::Core::AppPaths::imagesDirectory());
 
+    using HistoryTaskQueue = ClipboardHistory::Core::HistoryTaskQueue;
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &historyQueue, [&historyQueue] {
+        historyQueue.shutdown(HistoryTaskQueue::ShutdownMode::SkipPendingPages);
+    });
+#ifdef Q_OS_WIN
+    QObject::connect(&windowsPlatform, &ClipboardHistory::Platform::Windows::WindowsPlatformController::quitRequested,
+                     &historyQueue, [&clipboardCapture, &historyQueue] {
+        clipboardCapture.setPaused(true);
+        historyQueue.shutdown(HistoryTaskQueue::ShutdownMode::SkipPendingPages);
+    });
+    QObject::connect(&historyQueue, &HistoryTaskQueue::stopped, &app, [] {
+        // The window close handler handles user requests, including minimize to tray.
+        QCoreApplication::exit(EXIT_SUCCESS);
+    });
+#endif
+
     QObject::connect(&historyQueue, &ClipboardHistory::Core::HistoryTaskQueue::initialized,
                      &historyModel, [&historyModel](const auto &status) {
         if (status)
@@ -141,6 +158,9 @@ int main(int argc, char *argv[])
 
     const auto graphicsConfiguration = ClipboardHistory::prepareGraphicsCache(activeDataPath);
     QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("history-thumbnail"),
+                            new ClipboardHistory::HistoryThumbnailProvider(
+                                ClipboardHistory::Core::AppPaths::imagesDirectory()));
     // Configure graphics before showing the QML window and starting its render thread.
     engine.setInitialProperties({{QStringLiteral("visible"), false}});
     engine.rootContext()->setContextProperty(QStringLiteral("appPaths"), &appPaths);

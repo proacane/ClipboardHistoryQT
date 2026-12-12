@@ -5,6 +5,8 @@
 #include <QStringList>
 #include <QVector>
 
+#include <optional>
+
 class QThread;
 
 namespace ClipboardHistory::Core {
@@ -19,7 +21,8 @@ enum class RepositoryError {
     OpenFailed,
     SqlError,
     LegacySourceChanged,
-    UnsupportedSchemaVersion
+    UnsupportedSchemaVersion,
+    Cancelled
 };
 
 struct RepositoryStatus {
@@ -55,6 +58,11 @@ struct HistoryPreview : NewHistoryEntry {
     QString note;
     QStringList sourcePaths;
     bool sourceMissing = false;
+};
+
+struct HistoryPageCursor {
+    qint64 createdAtMsUtc;
+    qint64 id;
 };
 
 struct HistoryPreviewPage {
@@ -93,7 +101,8 @@ public:
     HistoryPage page(qint64 offset, qint64 limit);
     HistoryPreviewPage previewPage(qint64 offset, qint64 limit,
                                    const QString &search = {}, const QString &kind = {},
-                                   bool includeTotalCount = false);
+                                   bool includeTotalCount = false,
+                                   std::optional<HistoryPageCursor> after = std::nullopt);
     RepositoryStatus remove(qint64 id, QString *orphanImageRef = nullptr);
     RepositoryStatus clear(QStringList *orphanImageRefs = nullptr);
     RepositoryStatus removeExpired(qint64 cutoffMsUtc, int limit, qint64 &removedCount,
@@ -104,11 +113,15 @@ public:
 private:
     RepositoryStatus checkThread() const;
     void closeConnection();
+    bool readTotalCount(qint64 &count);
 
     QString m_databaseFilePath;
     QString m_connectionName;
     QThread* m_ownerThread;
     QSqlDatabase m_database;
+    qint64 m_cachedCount = -1;
+    qint64 m_countDataVersion = -1;
+    qint64 m_countTotalChanges = -1;
 };
 
 } // namespace ClipboardHistory::Core

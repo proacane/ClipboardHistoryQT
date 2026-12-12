@@ -4,6 +4,7 @@
 #include <QCryptographicHash>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QStringView>
 #include <QThread>
 #include <QUuid>
 
@@ -75,6 +76,25 @@ bool backfillDuplicateHashes(QSqlDatabase& database)
             lastId = row.id;
         }
     }
+}
+
+// SQLite's built-in lower() folds ASCII letters only. Every other character
+// is an exact-match requirement, even inside a case-insensitive search.
+QStringView caseInvariantLiteral(QStringView search)
+{
+    qsizetype bestStart = 0;
+    qsizetype bestLength = 0;
+    qsizetype start = 0;
+    for (qsizetype i = 0; i < search.size(); ++i) {
+        const auto folded = search[i].unicode() | 0x20;
+        if (folded >= 'a' && folded <= 'z') {
+            start = i + 1;
+        } else if (i - start + 1 > bestLength) {
+            bestStart = start;
+            bestLength = i - start + 1;
+        }
+    }
+    return search.mid(bestStart, bestLength);
 }
 
 } // namespace
@@ -568,9 +588,34 @@ HistoryPage HistoryRepository::page(qint64 offset, qint64 limit)
     return result;
 }
 
+bool HistoryRepository::readTotalCount(qint64 &count)
+{
+    // data_version detects commits from other connections. total_changes()
+    // detects writes on this connection, including changes made by triggers.
+    QSqlQuery query(m_database);
+    if (!query.exec(QStringLiteral("SELECT data_version, total_changes() FROM pragma_data_version"))
+        || !query.next())
+        return false;
+    const qint64 dataVersion = query.value(0).toLongLong();
+    const qint64 totalChanges = query.value(1).toLongLong();
+    query.finish();
+
+    if (m_cachedCount < 0 || dataVersion != m_countDataVersion
+        || totalChanges != m_countTotalChanges) {
+        if (!query.exec(QStringLiteral("SELECT COUNT(*) FROM history_entries")) || !query.next())
+            return false;
+        m_cachedCount = query.value(0).toLongLong();
+        m_countDataVersion = dataVersion;
+        m_countTotalChanges = totalChanges;
+    }
+    count = m_cachedCount;
+    return true;
+}
+
 HistoryPreviewPage HistoryRepository::previewPage(qint64 offset, qint64 limit,
                                                    const QString &search, const QString &kind,
-                                                   bool includeTotalCount)
+                                                   bool includeTotalCount,
+                                                   std::optional<HistoryPageCursor> after)
 {
     HistoryPreviewPage result;
     if (const auto status = checkThread(); !status) {
@@ -581,35 +626,55 @@ HistoryPreviewPage HistoryRepository::previewPage(qint64 offset, qint64 limit,
         result.status = failure(RepositoryError::NotInitialized);
         return result;
     }
-    if (offset < 0 || limit <= 0 || limit > 200) {
+    if (offset < 0 || limit <= 0 || limit > 200 || (after && offset != 0)) {
         result.status = failure(RepositoryError::InvalidArgument);
         return result;
     }
 
-    if (includeTotalCount) {
-        QSqlQuery countQuery(m_database);
-        if (!countQuery.exec(QStringLiteral("SELECT COUNT(*) FROM history_entries"))
-            || !countQuery.next()) {
-            result.status = failure(RepositoryError::SqlError);
-            return result;
-        }
-        result.totalCount = countQuery.value(0).toLongLong();
+    if (includeTotalCount && !readTotalCount(result.totalCount)) {
+        result.status = failure(RepositoryError::SqlError);
+        return result;
     }
 
     constexpr int previewLength = 512;
-    QSqlQuery query(m_database);
-    query.prepare(QStringLiteral(
+    QString sql = QStringLiteral(
         "SELECT id, kind, substr(content, 1, :previewLength + 1), image_ref, "
-        "created_at_ms_utc, usage_count, length(content) > :previewLength, favorite, "
-        "CASE WHEN kind = 'path' THEN content ELSE '' END, note "
-        "FROM history_entries WHERE (:filterKind = 0 OR (:kind = 'favorite' AND favorite = 1) OR kind = :kind) "
-        "AND (:filterSearch = 0 OR instr(lower(content), lower(:search)) > 0) "
-        "ORDER BY created_at_ms_utc DESC, id DESC LIMIT :limit OFFSET :offset"));
+        "created_at_ms_utc, usage_count, length(substr(content, 1, :previewLength + 1)) > :previewLength, favorite, "
+        "CASE WHEN kind = 'path' THEN content ELSE '' END, note FROM history_entries");
+    QStringList predicates;
+    if (after)
+        predicates.append(QStringLiteral("(created_at_ms_utc, id) < (:cursorTime, :cursorId)"));
+    if (kind == QStringLiteral("favorite"))
+        predicates.append(QStringLiteral("(favorite = 1 OR kind = :kind)"));
+    else if (!kind.isEmpty())
+        predicates.append(QStringLiteral("kind = :kind"));
+
+    const auto invariant = caseInvariantLiteral(search);
+    if (!invariant.isEmpty())
+        predicates.append(QStringLiteral("instr(content, :invariant) > 0"));
+    if (invariant.size() != search.size())
+        predicates.append(QStringLiteral("instr(lower(content), lower(:search)) > 0"));
+    if (!predicates.isEmpty())
+        sql += QStringLiteral(" WHERE ") + predicates.join(QStringLiteral(" AND "));
+    sql += QStringLiteral(" ORDER BY created_at_ms_utc DESC, id DESC LIMIT :limit OFFSET :offset");
+
+    QSqlQuery query(m_database);
+    query.setForwardOnly(true);
+    if (!query.prepare(sql)) {
+        result.status = failure(RepositoryError::SqlError);
+        return result;
+    }
     query.bindValue(QStringLiteral(":previewLength"), previewLength);
-    query.bindValue(QStringLiteral(":filterSearch"), search.isEmpty() ? 0 : 1);
-    query.bindValue(QStringLiteral(":filterKind"), kind.isEmpty() ? 0 : 1);
-    query.bindValue(QStringLiteral(":search"), search);
-    query.bindValue(QStringLiteral(":kind"), kind);
+    if (after) {
+        query.bindValue(QStringLiteral(":cursorTime"), after->createdAtMsUtc);
+        query.bindValue(QStringLiteral(":cursorId"), after->id);
+    }
+    if (!kind.isEmpty())
+        query.bindValue(QStringLiteral(":kind"), kind);
+    if (!invariant.isEmpty())
+        query.bindValue(QStringLiteral(":invariant"), invariant.toString());
+    if (invariant.size() != search.size())
+        query.bindValue(QStringLiteral(":search"), search);
     query.bindValue(QStringLiteral(":limit"), limit);
     query.bindValue(QStringLiteral(":offset"), offset);
     if (!query.exec()) {

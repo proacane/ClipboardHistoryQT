@@ -17,6 +17,7 @@ HistoryWorker::HistoryWorker(QString databaseFilePath, QString imagesDirectory)
     qRegisterMetaType<HistoryServiceStatus>();
     qRegisterMetaType<HistoryRecordResult>();
     qRegisterMetaType<HistoryPreviewPage>();
+    qRegisterMetaType<std::optional<HistoryPageCursor>>();
     qRegisterMetaType<HistoryCopyResult>();
     qRegisterMetaType<HistoryMutationResult>();
     qRegisterMetaType<HistoryLegacyImportResult>();
@@ -40,9 +41,14 @@ void HistoryWorker::record(const HistoryCapture &capture)
 }
 
 void HistoryWorker::requestPage(qint64 offset, qint64 limit, const QString &search,
-                                const QString &kind, bool includeTotalCount)
+                                const QString &kind, bool includeTotalCount,
+                                std::optional<HistoryPageCursor> after)
 {
-    emit pageReady(m_service ? m_service->previewPage(offset, limit, search, kind, includeTotalCount)
+    if (QThread::currentThread()->isInterruptionRequested()) {
+        emit pageReady({{RepositoryError::Cancelled}, {}});
+        return;
+    }
+    emit pageReady(m_service ? m_service->previewPage(offset, limit, search, kind, includeTotalCount, after)
                              : HistoryPreviewPage{{RepositoryError::NotInitialized}, {}});
 }
 
@@ -136,7 +142,6 @@ void HistoryWorker::shutdown()
     m_retentionHours = m_maximumEntries = 0;
     m_retentionTimer.stop();
     m_service.reset();
-    emit stopped();
     QThread::currentThread()->quit();
 }
 

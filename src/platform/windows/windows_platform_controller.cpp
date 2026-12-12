@@ -482,7 +482,7 @@ void WindowsPlatformController::setCapturePaused(bool paused)
 
 void WindowsPlatformController::quit()
 {
-    QCoreApplication::exit(0);
+    emit quitRequested();
 }
 
 bool WindowsPlatformController::openExternalLink(const QString &urlText)

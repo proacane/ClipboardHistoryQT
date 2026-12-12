@@ -72,7 +72,8 @@ public:
     HistoryPage page(qint64 offset, qint64 limit);
     HistoryPreviewPage previewPage(qint64 offset, qint64 limit,
                                    const QString &search = {}, const QString &kind = {},
-                                   bool includeTotalCount = false);
+                                   bool includeTotalCount = false,
+                                   std::optional<HistoryPageCursor> after = std::nullopt);
     HistoryCopyResult loadEntry(qint64 id);
     HistoryCopyResult copyEntry(qint64 id);
     HistoryMutationResult setFavorite(qint64 id, bool favorite);
