@@ -7,9 +7,9 @@
 
 namespace ClipboardHistory::Core {
 
-HistoryWorker::HistoryWorker(QString databaseFilePath, QString imagesDirectory)
+HistoryWorker::HistoryWorker(QString databaseFilePath, QString imagesDirectory, HistoryRepository::OpenMode openMode)
     : m_retentionTimer(this), m_databaseFilePath(std::move(databaseFilePath)),
-      m_imagesDirectory(std::move(imagesDirectory))
+      m_imagesDirectory(std::move(imagesDirectory)), m_openMode(openMode)
 {
     m_retentionTimer.setInterval(60000);
     connect(&m_retentionTimer, &QTimer::timeout, this, &HistoryWorker::scheduleRetention);
@@ -25,7 +25,7 @@ HistoryWorker::HistoryWorker(QString databaseFilePath, QString imagesDirectory)
 
 void HistoryWorker::initialize()
 {
-    m_service = std::make_unique<HistoryService>(m_databaseFilePath, m_imagesDirectory);
+    m_service = std::make_unique<HistoryService>(m_databaseFilePath, m_imagesDirectory, m_openMode);
     emit initialized(m_service->initialize());
 }
 

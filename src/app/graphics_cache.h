@@ -13,14 +13,19 @@ inline QQuickGraphicsConfiguration prepareGraphicsCache(const QString &dataDirec
     QQuickGraphicsConfiguration configuration;
     configuration.setAutomaticPipelineCache(false);
     const QDir cache(QDir(dataDirectory).filePath(QStringLiteral("cache")));
-    if (QDir().mkpath(cache.path())) {
-        const QString qmlCache = cache.filePath(QStringLiteral("qml"));
+    const QString qmlCache = cache.filePath(QStringLiteral("qml"));
+    const QString pipelineCache = cache.filePath(QStringLiteral("pipeline.cache"));
+    const auto isLink = [](const QString &path) {
+        const QFileInfo info(path);
+        return info.isSymLink() || info.isJunction();
+    };
+    if (!dataDirectory.isEmpty() && !isLink(cache.path()) && !isLink(qmlCache) && !isLink(pipelineCache)
+        && QDir().mkpath(cache.path())) {
 #ifdef Q_OS_WIN
         _wputenv_s(L"QML_DISK_CACHE_PATH", qmlCache.toStdWString().c_str());
 #else
         qputenv("QML_DISK_CACHE_PATH", qmlCache.toUtf8());
 #endif
-        const QString pipelineCache = cache.filePath(QStringLiteral("pipeline.cache"));
         if (QFileInfo(pipelineCache).isFile())
             configuration.setPipelineCacheLoadFile(pipelineCache);
         configuration.setPipelineCacheSaveFile(pipelineCache);

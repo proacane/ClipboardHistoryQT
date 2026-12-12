@@ -1,4 +1,5 @@
 #include "windows_platform_controller.h"
+#include "../../core/settings/app_settings.h"
 #include "app_icon.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -16,7 +17,6 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
-#include <QKeySequence>
 #include <QLocalSocket>
 #include <QProcess>
 #include <QThread>
@@ -85,18 +85,13 @@ bool mapVirtualKey(Qt::Key key, UINT *virtualKey)
 
 bool parseHotkey(const QString &text, UINT *modifiers, UINT *virtualKey)
 {
+    QKeyCombination combination;
+    if (!Core::parseGlobalHotkey(text, &combination))
+        return false;
     if (text.trimmed().isEmpty())
         return true;
 
-    const QKeySequence sequence = QKeySequence::fromString(text, QKeySequence::PortableText);
-    if (sequence.count() != 1)
-        return false;
-
-    const QKeyCombination combination = sequence[0];
     const auto keyModifiers = combination.keyboardModifiers();
-    if (!(keyModifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier | Qt::MetaModifier)))
-        return false;
-
     UINT nativeModifiers = MOD_NOREPEAT;
     if (keyModifiers & Qt::ControlModifier) nativeModifiers |= MOD_CONTROL;
     if (keyModifiers & Qt::AltModifier) nativeModifiers |= MOD_ALT;
@@ -141,8 +136,8 @@ LRESULT CALLBACK trayWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
 
 } // namespace
 
-WindowsPlatformController::WindowsPlatformController(QObject *parent)
-    : QObject(parent)
+WindowsPlatformController::WindowsPlatformController(bool systemStartupAllowed, QObject *parent)
+    : QObject(parent), m_systemStartupAllowed(systemStartupAllowed)
 {
     connect(&m_server, &QLocalServer::newConnection,
             this, &WindowsPlatformController::acceptConnections);
@@ -352,6 +347,10 @@ bool WindowsPlatformController::setGlobalHotkey(const QString &sequence)
 
 bool WindowsPlatformController::setAutoStartEnabled(bool enabled)
 {
+    if (!m_systemStartupAllowed) {
+        setError(QStringLiteral("调试或测试模式不修改 Windows 开机启动。"));
+        return false;
+    }
     HKEY runKey = nullptr;
     LONG status = enabled
         ? RegCreateKeyExW(HKEY_CURRENT_USER, autoStartRegistryKey, 0, nullptr, 0,

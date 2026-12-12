@@ -44,7 +44,9 @@ target_sources(ClipboardHistory
     PRIVATE
         src/core/settings/app_paths.h
         src/core/settings/app_paths.cpp
+        src/core/settings/app_settings.h
         src/core/settings/app_settings.cpp
+        src/core/settings/ini_file.cpp
         src/core/logging/PrivacyLogger.cpp
         src/core/history/history_repository.h
         src/core/history/history_repository.cpp
@@ -63,6 +65,10 @@ target_sources(ClipboardHistory
         src/core/import/legacy_importer.h
         src/core/import/legacy_importer.cpp
 )
+target_compile_definitions(ClipboardHistory PRIVATE
+    $<$<CONFIG:Debug,RelWithDebInfo>:CLIPBOARDHISTORY_DEV_STORAGE>
+)
+
 target_link_libraries(ClipboardHistory
     PRIVATE
         Qt6::Core
@@ -88,14 +94,6 @@ if(WIN32)
 endif()
 
 target_sources(ClipboardHistory PRIVATE resources/app_icons.qrc)
-
-add_custom_command(TARGET ClipboardHistory POST_BUILD
-    COMMAND "${CMAKE_COMMAND}"
-        "-DSOURCE_FILE=${CMAKE_CURRENT_SOURCE_DIR}/resources/custom-theme.json"
-        "-DDESTINATION_FILE=$<TARGET_FILE_DIR:ClipboardHistory>/custom-theme.json"
-        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/copy_theme_if_missing.cmake"
-    VERBATIM
-)
 
 set_target_properties(ClipboardHistory PROPERTIES
     WIN32_EXECUTABLE TRUE
@@ -123,6 +121,19 @@ if(BUILD_TESTING)
         src/core/history/image_store.cpp
         src/core/import/legacy_importer.cpp)
     set_tests_properties(history_task_queue_test PROPERTIES TIMEOUT 30)
+
+    foreach(test_name IN ITEMS app_settings_test app_paths_test)
+        add_executable(${test_name} "tests/${test_name}.cpp"
+            src/core/settings/app_settings.cpp src/core/settings/ini_file.cpp)
+        target_include_directories(${test_name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+        target_link_libraries(${test_name} PRIVATE Qt6::Core Qt6::Gui Qt6::Sql)
+        add_test(NAME ${test_name} COMMAND ${test_name})
+        set_tests_properties(${test_name} PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-scratch" TIMEOUT 30)
+    endforeach()
+    target_sources(app_paths_test PRIVATE src/core/settings/app_paths.cpp
+        src/core/history/history_repository.cpp src/core/history/image_store.cpp resources/app_icons.qrc)
+    set_target_properties(app_paths_test PROPERTIES AUTORCC ON)
 
     add_executable(history_image_preview_test tests/history_image_preview_test.cpp
         src/core/history/image_store.cpp)

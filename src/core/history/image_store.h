@@ -30,7 +30,7 @@ struct ImageStoreStatus {
 
 class ImageStore final {
 public:
-    explicit ImageStore(QString imagesDirectory);
+    explicit ImageStore(QString imagesDirectory, bool createDirectory = true);
 
     ImageStoreStatus store(const QImage &image);
     ImageStoreStatus load(const QString &reference, QImage &image) const;
@@ -40,6 +40,7 @@ public:
 private:
 
     QString m_imagesDirectory;
+    bool m_createDirectory;
     QThread *m_ownerThread;
 };
 

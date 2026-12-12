@@ -1,10 +1,9 @@
 #include "PrivacyLogger.h"
 
-#include "../settings/app_paths.h"
-
 #include <QByteArray>
 #include <QDateTime>
 #include <QDir>
+#include <QFileInfo>
 #include <QIODevice>
 
 namespace ClipboardHistory::Core {
@@ -16,7 +15,8 @@ constexpr int RotatedFileCount = 2;
 
 } // namespace
 
-PrivacyLogger::PrivacyLogger()
+PrivacyLogger::PrivacyLogger(const QString &dataDirectory)
+    : dataDirectory_(dataDirectory)
 {
     worker_ = std::thread(&PrivacyLogger::run, this);
 }
@@ -113,9 +113,9 @@ bool PrivacyLogger::rotate(QFile &file, const QString &path)
 
 void PrivacyLogger::run()
 {
-    const QString dataDirectory = AppPaths::dataDirectory();
-    const QString logDirectory = QDir(dataDirectory).filePath(QStringLiteral("logs"));
-    if (dataDirectory.isEmpty() || !QDir().mkpath(logDirectory)) {
+    const QString logDirectory = QDir(dataDirectory_).filePath(QStringLiteral("logs"));
+    const QFileInfo logInfo(logDirectory);
+    if (dataDirectory_.isEmpty() || logInfo.isSymLink() || logInfo.isJunction() || !QDir().mkpath(logDirectory)) {
         backendError_.store(BackendError::DataDirectoryUnavailable, std::memory_order_relaxed);
         return;
     }

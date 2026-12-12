@@ -6,8 +6,15 @@ namespace ClipboardHistory::Core {
 
 HistoryTaskQueue::HistoryTaskQueue(QString databaseFilePath, QString imagesDirectory,
                                    QObject *parent)
+    : HistoryTaskQueue(std::move(databaseFilePath), std::move(imagesDirectory),
+                       HistoryRepository::OpenMode::CreateIfMissing, parent)
+{
+}
+
+HistoryTaskQueue::HistoryTaskQueue(QString databaseFilePath, QString imagesDirectory,
+                                   HistoryRepository::OpenMode openMode, QObject *parent)
     : QObject(parent),
-      m_worker(new HistoryWorker(std::move(databaseFilePath), std::move(imagesDirectory)))
+      m_worker(new HistoryWorker(std::move(databaseFilePath), std::move(imagesDirectory), openMode))
 {
     m_worker->moveToThread(&m_thread);
     connect(&m_thread, &QThread::started, this, &HistoryTaskQueue::initializeRequested);

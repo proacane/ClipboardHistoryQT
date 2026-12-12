@@ -40,10 +40,11 @@ InfoBeforeFile=upgrade-info.txt
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
-Source: "{#PackageDir}\*"; DestDir: "{app}"; Excludes: "\data\*,\themes\*,\ClipboardHistory.ini,\custom-theme.json,\qmltooling\*,Qt6Quick3DUtils.dll,Qt6Test.dll,tst_*.exe,*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#PackageDir}\custom-theme.json"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "{#PackageDir}\*"; DestDir: "{app}"; Excludes: "\data\*,\themes\*,\ClipboardHistory.ini,.clipboardhistory-registered,\debug-storage\*,\test-storage\*,installed.mode,\custom-theme.json,\qmltooling\*,Qt6Quick3DUtils.dll,Qt6Test.dll,tst_*.exe,*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 #ifndef TestAppId
+Source: "installed.mode"; DestDir: "{app}"; Flags: ignoreversion
+
 [Icons]
 Name: "{autoprograms}\Clipboard History"; Filename: "{app}\ClipboardHistory.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\Clipboard History"; Filename: "{app}\ClipboardHistory.exe"; WorkingDir: "{app}"; Tasks: desktopicon

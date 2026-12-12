@@ -12,7 +12,7 @@ class HistoryWorker final : public QObject {
     Q_OBJECT
 
 public:
-    HistoryWorker(QString databaseFilePath, QString imagesDirectory);
+    HistoryWorker(QString databaseFilePath, QString imagesDirectory, HistoryRepository::OpenMode openMode);
 
 public slots:
     void initialize();
@@ -52,6 +52,7 @@ private:
     bool m_retentionPending = false;
     QString m_databaseFilePath;
     QString m_imagesDirectory;
+    HistoryRepository::OpenMode m_openMode;
     std::unique_ptr<HistoryService> m_service;
 };
 

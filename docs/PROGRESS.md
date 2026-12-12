@@ -25,3 +25,10 @@
 - **队列关停**。Windows 退出先停止接收任务，仅跳过待执行的分页，工作线程按顺序处理已接收的写入并关闭后退出。5 万条合成历史、12 个待执行分页、两条记录及一条备注，5 次中位数 568.989 → 49.078 ms，两种模式重开均读回写入。析构回归另验证满队列、收藏、备注及 PNG 像素。正在运行的查询仍要结束，磁盘写入失败、进程被强杀及系统断电未纳入验证。[关停样本](../build/stage-optimization/queue.log)
 - **验证**。`cmake --preset qt-release`、`cmake --build build/release -j 5`、`ctest --test-dir build/release --output-on-failure` 均成功，6/6 通过，队列测试连续通过 20 次。夹具均位于 build，正常结束后已清理。验证使用离屏组件及合成数据，未运行主程序或接触真实剪贴板与历史。[Release 日志](../build/stage-optimization/release-verification.log) · [重复测试日志](../build/stage-optimization/queue-repeat.log)
 - **复测**。在 `build/release/test-scratch` 分别运行 `../history_image_preview_test.exe --benchmark-baseline` 和 `--benchmark`，以及 `../history_task_queue_test.exe --benchmark-drain` 和 `--benchmark-skip`。每组交替运行 5 次取中位数。清理 build 后需重新采样。
+
+## 2026-12-13 设置迁移与存储隔离
+
+- C++ 统一读写和校验 16 项偏好。无版本和 v1 INI 从旧分类迁移到 v2，已有新键优先，保留旧键、旧主题 JSON 原件和未知字段。无效保留规则按关闭处理，损坏或版本较新的 INI 会阻止启动。
+- 新安装版使用当前用户的独立存储，便携版的默认档案可随程序目录整体移动，Debug、RelWithDebInfo 和合成测试各用隔离目录。旧安装继续使用原历史路径，主题复制到用户存储根目录。已登记的指针、数据库、配置或图片目录缺失时会报错；SQLite 对已有档案禁用建库，缺失的基础主题会提示恢复。搬迁完整复制后再原子切换指针，失败保留源档案。见 [存储设计](STORAGE.md)。
+- Qt 6.11.1 MinGW Release 的指定配置、构建及 CTest 均成功，8/8 通过。Debug 主程序构建和两项专项测试均成功。新增 `app_settings_test` 与 `app_paths_test` 覆盖旧 INI、非法值、模式隔离、便携目录移动、旧安装接入、中文路径、迁移回滚及文件缺失。夹具均为 `build/` 下的合成数据，未运行主程序或使用真实剪贴板和历史。[Release 日志](../build/storage-stage/release-verification.log) · [Debug 日志](../build/storage-stage/debug-verification.log)
+- 剩余缺口为安装包未实际打包和安装，未验证强制结束或断电时的目标残留清理。若存储指针、登记标记与可识别的默认数据目录均已丢失，程序无法判定旧档案位置。

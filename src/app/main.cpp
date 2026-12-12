@@ -1,4 +1,5 @@
 #include "../core/settings/app_paths.h"
+#include "../core/settings/app_settings.h"
 #include "graphics_cache.h"
 #include "../ui/history_thumbnail_provider.h"
 #include "../core/history/clipboard_capture.h"
@@ -34,17 +35,16 @@
 
 namespace {
 
-void reportDataDirectoryError(const QString &configPath, const QString &dataPath, bool writable)
+void reportStorageError(const QString &message, const QString &configPath, const QString &dataPath)
 {
-    qCritical() << "Clipboard History data directory startup check failed.";
+    qCritical() << message;
 #ifdef Q_OS_WIN
-    const QString message = QStringLiteral(
-        "无法写入软件数据目录。\n配置文件：%1\n数据目录：%2\n写入检查：%3")
-                                .arg(configPath.isEmpty() ? QStringLiteral("读取失败") : configPath,
-                                     dataPath.isEmpty() ? QStringLiteral("未解析") : dataPath,
-                                     writable ? QStringLiteral("通过") : QStringLiteral("失败"));
-    const std::wstring wideMessage = message.toStdWString();
-    MessageBoxW(nullptr, wideMessage.c_str(), L"剪切板历史", MB_OK | MB_ICONERROR);
+    const QString details = QStringLiteral("%1\n配置文件：%2\n数据目录：%3")
+        .arg(message, configPath, dataPath.isEmpty() ? QStringLiteral("未解析") : dataPath);
+    MessageBoxW(nullptr, details.toStdWString().c_str(), L"剪切板历史", MB_OK | MB_ICONERROR);
+#else
+    Q_UNUSED(configPath);
+    Q_UNUSED(dataPath);
 #endif
 }
 
@@ -65,21 +65,21 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName(QStringLiteral("Clipboard History"));
     QCoreApplication::setOrganizationName(QStringLiteral("ClipboardHistory"));
 
-    const QString initialConfigPath = ClipboardHistory::Core::AppPaths::configFilePath();
-    const QString initialDataPath = ClipboardHistory::Core::AppPaths::dataDirectory();
-    const bool initialDataWritable = !initialConfigPath.isEmpty()
-                                     && ClipboardHistory::Core::AppPaths::isDataDirectoryWritable();
-    if (initialConfigPath.isEmpty() || !initialDataWritable) {
-        reportDataDirectoryError(initialConfigPath, initialDataPath, initialDataWritable);
+    using ClipboardHistory::Core::AppPaths;
+    using ClipboardHistory::Core::AppSettings;
+
+    AppPaths appPaths;
+    if (!appPaths.resolve() || !appPaths.prepareControlDirectory()) {
+        reportStorageError(appPaths.errorString(), appPaths.bootstrapFilePath(), appPaths.currentDataDirectory());
         return EXIT_FAILURE;
     }
 
 #ifdef Q_OS_WIN
-    const bool launchedAtStartup = app.arguments().contains(QStringLiteral("--startup"));
+    const bool launchedAtStartup = appPaths.allowsSystemStartup() && app.arguments().contains(QStringLiteral("--startup"));
     app.setQuitOnLastWindowClosed(false);
-    ClipboardHistory::Platform::Windows::WindowsPlatformController windowsPlatform;
-    const auto instanceResult = windowsPlatform.acquireSingleInstance(
-        QStringLiteral("ClipboardHistory"), ClipboardHistory::Core::AppPaths::dataDirectory());
+    ClipboardHistory::Platform::Windows::WindowsPlatformController windowsPlatform(appPaths.allowsSystemStartup());
+    const auto instanceResult = windowsPlatform.acquireSingleInstance(appPaths.instanceKey(),
+                                                                       appPaths.controlDirectory());
     if (instanceResult == ClipboardHistory::Platform::Windows::WindowsPlatformController::InstanceResult::Forwarded)
         return EXIT_SUCCESS;
     if (instanceResult == ClipboardHistory::Platform::Windows::WindowsPlatformController::InstanceResult::Error) {
@@ -89,28 +89,37 @@ int main(int argc, char *argv[])
     }
 #endif
 
-    if (!ClipboardHistory::Core::AppPaths::applyPendingDataDirectoryChange()) {
-        qWarning() << "Clipboard History could not migrate the pending data directory; continuing with the current directory.";
+    if (!appPaths.prepareDataDirectory()) {
+        reportStorageError(appPaths.errorString(), appPaths.bootstrapFilePath(), appPaths.currentDataDirectory());
+        return EXIT_FAILURE;
+    }
+    if (!appPaths.applyPendingDataDirectoryChange()) {
+        qWarning() << appPaths.errorString();
 #ifdef Q_OS_WIN
         MessageBoxW(nullptr, L"数据目录迁移失败，本次仍使用原目录。请检查目标文件夹后在设置中重试。", L"剪切板历史", MB_OK | MB_ICONWARNING);
 #endif
     }
-    const QString activeConfigPath = ClipboardHistory::Core::AppPaths::configFilePath();
-    const QString activeDataPath = ClipboardHistory::Core::AppPaths::dataDirectory();
-    const bool activeDataWritable = !activeConfigPath.isEmpty()
-                                    && ClipboardHistory::Core::AppPaths::isDataDirectoryWritable();
-    if (activeConfigPath.isEmpty() || !activeDataWritable) {
-        reportDataDirectoryError(activeConfigPath, activeDataPath, activeDataWritable);
+
+    const QString activeDataPath = appPaths.currentDataDirectory();
+    AppSettings appSettings(appPaths.configFilePath(), appPaths.isNewDataDirectory());
+    if (!appSettings.errorString().isEmpty()) {
+        reportStorageError(appSettings.errorString(), appPaths.configFilePath(), activeDataPath);
         return EXIT_FAILURE;
     }
 
-    ClipboardHistory::Core::AppPaths appPaths;
-    ClipboardHistory::Core::HistoryTaskQueue historyQueue(
-        ClipboardHistory::Core::AppPaths::databaseFilePath(),
-        ClipboardHistory::Core::AppPaths::imagesDirectory());
+    using DatabaseOpenMode = ClipboardHistory::Core::HistoryRepository::OpenMode;
+    const auto openMode = appPaths.isNewDataDirectory() ? DatabaseOpenMode::CreateIfMissing : DatabaseOpenMode::Existing;
+    ClipboardHistory::Core::HistoryTaskQueue historyQueue(appPaths.databaseFilePath(), appPaths.imagesDirectory(), openMode);
     ClipboardHistory::Core::ClipboardCapture clipboardCapture(QGuiApplication::clipboard(), &historyQueue);
-    ClipboardHistory::Core::HistoryModel historyModel(
-        &historyQueue, ClipboardHistory::Core::AppPaths::imagesDirectory());
+    ClipboardHistory::Core::HistoryModel historyModel(&historyQueue, appPaths.imagesDirectory());
+    historyModel.setMaximumEntries(appSettings.maximumEntries());
+    historyModel.setRetentionHours(appSettings.retentionHours());
+    QObject::connect(&appSettings, &AppSettings::maximumEntriesChanged, &historyModel, [&] {
+        historyModel.setMaximumEntries(appSettings.maximumEntries());
+    });
+    QObject::connect(&appSettings, &AppSettings::retentionHoursChanged, &historyModel, [&] {
+        historyModel.setRetentionHours(appSettings.retentionHours());
+    });
 
     using HistoryTaskQueue = ClipboardHistory::Core::HistoryTaskQueue;
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &historyQueue, [&historyQueue] {
@@ -129,9 +138,14 @@ int main(int argc, char *argv[])
 #endif
 
     QObject::connect(&historyQueue, &ClipboardHistory::Core::HistoryTaskQueue::initialized,
-                     &historyModel, [&historyModel](const auto &status) {
-        if (status)
+                     &historyModel, [&historyModel, &appPaths](const auto &status) {
+        if (status) {
             historyModel.refresh();
+            return;
+        }
+        reportStorageError(QStringLiteral("无法打开历史数据库。请检查原文件、访问权限及数据库版本。"),
+                           appPaths.configFilePath(), appPaths.currentDataDirectory());
+        QCoreApplication::exit(EXIT_FAILURE);
     });
     QObject::connect(&historyQueue, &ClipboardHistory::Core::HistoryTaskQueue::recordCompleted,
                      &historyModel, [&historyModel](const auto &result) {
@@ -160,10 +174,11 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("history-thumbnail"),
                             new ClipboardHistory::HistoryThumbnailProvider(
-                                ClipboardHistory::Core::AppPaths::imagesDirectory()));
+                                appPaths.imagesDirectory()));
     // Configure graphics before showing the QML window and starting its render thread.
     engine.setInitialProperties({{QStringLiteral("visible"), false}});
     engine.rootContext()->setContextProperty(QStringLiteral("appPaths"), &appPaths);
+    engine.rootContext()->setContextProperty(QStringLiteral("appSettings"), &appSettings);
     engine.rootContext()->setContextProperty(QStringLiteral("historyModel"), &historyModel);
     engine.rootContext()->setContextProperty(QStringLiteral("clipboardCapture"), &clipboardCapture);
 #ifdef Q_OS_WIN

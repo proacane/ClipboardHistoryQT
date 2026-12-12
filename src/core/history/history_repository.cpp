@@ -2,6 +2,8 @@
 #include <algorithm>
 
 #include <QCryptographicHash>
+#include <QFileInfo>
+#include <QUrl>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QStringView>
@@ -99,8 +101,8 @@ QStringView caseInvariantLiteral(QStringView search)
 
 } // namespace
 
-HistoryRepository::HistoryRepository(QString databaseFilePath)
-    : m_databaseFilePath(std::move(databaseFilePath)),
+HistoryRepository::HistoryRepository(QString databaseFilePath, OpenMode mode)
+    : m_databaseFilePath(std::move(databaseFilePath)), m_openMode(mode),
       m_connectionName(QStringLiteral("HistoryRepository_%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces))),
       m_ownerThread(QThread::currentThread())
 {
@@ -139,7 +141,17 @@ RepositoryStatus HistoryRepository::initialize()
         return failure(RepositoryError::InvalidArgument);
 
     m_database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), m_connectionName);
-    m_database.setDatabaseName(m_databaseFilePath);
+    if (m_openMode == OpenMode::Existing) {
+        // SQLite URI mode=rw keeps opening writable and never recreates a missing history.
+        QString path = QFileInfo(m_databaseFilePath).absoluteFilePath();
+        if (!path.startsWith(QLatin1Char('/')))
+            path.prepend(QLatin1Char('/'));
+        m_database.setConnectOptions(QStringLiteral("QSQLITE_OPEN_URI"));
+        m_database.setDatabaseName(QStringLiteral("file://%1?mode=rw")
+            .arg(QString::fromLatin1(QUrl::toPercentEncoding(path, "/:"))));
+    } else {
+        m_database.setDatabaseName(m_databaseFilePath);
+    }
     if (!m_database.open()) {
         closeConnection();
         return failure(RepositoryError::OpenFailed);
@@ -157,7 +169,8 @@ RepositoryStatus HistoryRepository::initialize()
         } else {
             const int schemaVersion = query.value(0).toInt();
             query.finish();
-            if (schemaVersion < 0 || schemaVersion > SchemaVersion) {
+            if (schemaVersion < 0 || schemaVersion > SchemaVersion
+                || (schemaVersion == 0 && m_openMode == OpenMode::Existing)) {
                 setupError = RepositoryError::UnsupportedSchemaVersion;
             } else if (schemaVersion == 0
                        && (!query.exec(QStringLiteral(

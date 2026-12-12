@@ -1,9 +1,11 @@
 #pragma once
 
+#include <QLockFile>
 #include <QObject>
 #include <QString>
 #include <QVariantMap>
 #include <QUrl>
+#include <memory>
 
 namespace ClipboardHistory::Core {
 
@@ -13,35 +15,61 @@ class AppPaths final : public QObject
     Q_PROPERTY(QString currentDataDirectory READ currentDataDirectory NOTIFY dataDirectoryChanged)
     Q_PROPERTY(QString pendingDataDirectory READ pendingDataDirectory NOTIFY dataDirectoryChanged)
     Q_PROPERTY(QUrl currentDataDirectoryUrl READ currentDataDirectoryUrl NOTIFY dataDirectoryChanged)
-    Q_PROPERTY(QUrl settingsFileUrl READ settingsFileUrl NOTIFY dataDirectoryChanged)
-    Q_PROPERTY(QString customThemeFilePath READ customThemeFilePath CONSTANT)
+    Q_PROPERTY(bool allowsSystemStartup READ allowsSystemStartup CONSTANT)
+    Q_PROPERTY(bool allowsDataDirectoryChange READ allowsDataDirectoryChange CONSTANT)
 
 public:
-    using QObject::QObject;
+    enum class Mode { Installed, Portable, Debug, Test };
 
-    static QString dataDirectory();
-    static QString imagesDirectory();
-    static QString databaseFilePath();
-    static QString configDirectory();
-    static QString configFilePath();
-    static bool isDataDirectoryWritable();
-    static bool applyPendingDataDirectoryChange();
+    AppPaths();
+    AppPaths(Mode mode, const QString &executableDirectory, const QString &installedDirectory = {});
 
-    QString currentDataDirectory() const { return dataDirectory(); }
-    QString pendingDataDirectory() const;
+    bool resolve();
+    bool prepareControlDirectory();
+    bool prepareDataDirectory();
+    bool applyPendingDataDirectoryChange();
+
+    QString controlDirectory() const { return controlDirectory_; }
+    QString bootstrapFilePath() const;
+    QString instanceKey() const;
+    QString errorString() const { return error_; }
+    QString databaseFilePath() const;
+    bool isNewDataDirectory() const { return fresh_; }
+    QString imagesDirectory() const;
+    QString configFilePath() const;
+    QString currentDataDirectory() const { return dataDirectory_; }
+    QString pendingDataDirectory() const { return pendingDirectory_; }
     QUrl currentDataDirectoryUrl() const;
     QString customThemeFilePath() const;
+    bool allowsSystemStartup() const { return allowsDataDirectoryChange(); }
+    bool allowsDataDirectoryChange() const { return mode_ == Mode::Installed || mode_ == Mode::Portable; }
+
     Q_INVOKABLE QString localFilePath(const QUrl &url) const { return url.toLocalFile(); }
     Q_INVOKABLE QVariantMap readThemeFile(const QUrl &url) const;
     Q_INVOKABLE QVariantMap readCustomThemeFile(const QString &legacyJson = {}) const;
     Q_INVOKABLE QVariantMap saveCustomThemeFile(const QString &json) const;
     Q_INVOKABLE QVariantMap readImportedThemeFiles() const;
     Q_INVOKABLE QVariantMap saveImportedThemeFile(const QString &id, const QString &json) const;
-    QUrl settingsFileUrl() const;
     Q_INVOKABLE bool setDataDirectory(const QString &path);
 
 signals:
     void dataDirectoryChanged();
+
+private:
+    bool fail(const QString &message);
+    bool saveBootstrap(const QString &dataDirectory, const QString &pendingDirectory);
+    bool copyLegacyThemes() const;
+
+    Mode mode_;
+    QString executableDirectory_;
+    QString controlDirectory_;
+    QString dataDirectory_;
+    QString pendingDirectory_;
+    QString error_;
+    bool fresh_ = false;
+    bool registered_ = false;
+    bool adoptLegacyThemes_ = false;
+    std::unique_ptr<QLockFile> dataLock_;
 };
 
 } // namespace ClipboardHistory::Core

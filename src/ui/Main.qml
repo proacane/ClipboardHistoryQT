@@ -3,7 +3,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Window
 import QtQuick.Shapes
-import QtCore
 import QtQuick.Dialogs
 import "ThemePalette.js" as ThemePalette
 
@@ -54,13 +53,13 @@ ApplicationWindow {
         }
     }
 
-    property string themeMode: "暗色"
+    readonly property string themeMode: appSettings.themeMode
     property var customThemePalette: ThemePalette.custom
     property string customThemeName: "自定义主题"
     property var importedThemes: []
     property var pendingImportedTheme: null
-    property string importedThemesJson: "[]"
-    property string selectedImportedThemeId: ""
+    readonly property string importedThemesJson: appSettings.importedThemesJson
+    readonly property string selectedImportedThemeId: appSettings.selectedImportedThemeId
     property string themeImportMessage: ""
     property string storageError: ""
     property bool storageErrorIsFailure: false
@@ -82,12 +81,12 @@ ApplicationWindow {
     property var expandedEntryId: 0
     property string expandedEntryText: ""
     property bool expandedEntryLoadFailed: false
-    property int windowSizeWidth: 580
-    property int windowSizeHeight: 660
-    property bool resolutionLocked: false
-    property bool alwaysOnTop: false
-    property bool autoHideOnBlur: false
-    property bool doubleClickToPaste: false
+    readonly property int windowSizeWidth: appSettings.windowSizeWidth
+    readonly property int windowSizeHeight: appSettings.windowSizeHeight
+    readonly property bool resolutionLocked: appSettings.resolutionLocked
+    readonly property bool alwaysOnTop: appSettings.alwaysOnTop
+    readonly property bool autoHideOnBlur: appSettings.autoHideOnBlur
+    readonly property bool doubleClickToPaste: appSettings.doubleClickToPaste
     property bool suppressNextAutoPaste: false
     property var pendingDeleteEntryId: 0
     property bool geometryReady: false
@@ -212,21 +211,20 @@ ApplicationWindow {
             window.close()
             return
         }
-        if (appearanceSettings.closeAction !== "tray" && appearanceSettings.closeAction !== "exit") {
+        if (appSettings.closeAction !== "tray" && appSettings.closeAction !== "exit") {
             rememberCloseChoice.checked = false
             closeChoiceDialog.open()
         } else {
-            window.performClose(appearanceSettings.closeAction)
+            window.performClose(appSettings.closeAction)
         }
     }
 
     function saveWindowResolution() {
         windowSizeSaveTimer.stop()
         if (!resolutionLocked) {
-            window.windowSizeWidth = Math.round(window.width)
-            window.windowSizeHeight = Math.round(window.height)
+            appSettings.windowSizeWidth = Math.round(window.width)
+            appSettings.windowSizeHeight = Math.round(window.height)
         }
-        appearanceSettings.sync()
     }
 
     function toggleEntry(entryId, kind) {
@@ -247,7 +245,7 @@ ApplicationWindow {
         const copyOnly = window.suppressNextAutoPaste
         window.suppressNextAutoPaste = false
         window.showStatusMessage(copyOnly ? "已仅复制到剪贴板。" : message)
-        if (!copyOnly && Qt.platform.os === "windows" && appearanceSettings.autoPasteIntoPreviousWindow
+        if (!copyOnly && Qt.platform.os === "windows" && appSettings.autoPasteIntoPreviousWindow
                 && !windowsPlatform.pasteToPreviousWindow())
             window.showStatusMessage("已复制到剪贴板，但未能自动粘贴。")
     }
@@ -446,7 +444,7 @@ ApplicationWindow {
         const files = appPaths.readImportedThemeFiles()
         const themes = []
         const ids = []
-        const messages = []
+        const messages = window.themeImportMessage.length > 0 ? [window.themeImportMessage] : []
         if (files.ok) {
             for (const file of files.themes) {
                 const parsed = window.parseCustomTheme(file.json)
@@ -467,28 +465,25 @@ ApplicationWindow {
         if (legacy.ok) {
             let migrated = true
             for (const theme of legacy.themes) {
-                if (ids.indexOf(theme.id) >= 0)
-                    continue
                 const saved = appPaths.saveImportedThemeFile(theme.id,
                     JSON.stringify(Object.assign({}, theme.palette, { name: theme.name })))
                 if (!saved.ok) {
                     migrated = false
                     messages.push("迁移主题“" + theme.name + "”失败：" + saved.error)
                 }
-                ids.push(theme.id)
-                themes.push(theme)
+                if (ids.indexOf(theme.id) < 0) {
+                    ids.push(theme.id)
+                    themes.push(theme)
+                }
             }
-            // Keep the old settings until every theme has a file, so a failed migration can retry.
-            if (migrated && legacy.themes.length > 0) {
-                window.importedThemesJson = "[]"
-                appearanceSettings.sync()
-            }
+            if (migrated && legacy.themes.length > 0)
+                appSettings.importedThemesJson = "[]"
         } else {
             messages.push(legacy.error)
         }
         window.importedThemes = themes
-        if (ids.indexOf(window.selectedImportedThemeId) < 0)
-            window.selectedImportedThemeId = ""
+        if (window.selectedImportedThemeId.length > 0 && ids.indexOf(window.selectedImportedThemeId) < 0)
+            messages.push("已选择的导入主题文件缺失或无效，请恢复文件或选择其他主题。")
         if (messages.length > 0)
             window.themeImportMessage = messages.join("\n")
     }
@@ -530,11 +525,10 @@ ApplicationWindow {
         }
         const themes = window.importedThemes.concat([entry])
         window.importedThemes = themes
-        window.selectedImportedThemeId = id
-        window.themeMode = "自定义"
+        appSettings.selectedImportedThemeId = id
+        appSettings.themeMode = "自定义"
         window.themeImportMessage = "已添加主题“" + importedName + "”，可在上方主题列表切换。"
         window.pendingImportedTheme = null
-        appearanceSettings.sync()
         return true
     }
 
@@ -560,13 +554,12 @@ ApplicationWindow {
 
     function selectThemeOption(id) {
         if (id.indexOf("imported:") === 0) {
-            window.selectedImportedThemeId = id.substring(9)
-            window.themeMode = "自定义"
+            appSettings.selectedImportedThemeId = id.substring(9)
+            appSettings.themeMode = "自定义"
         } else {
-            window.selectedImportedThemeId = ""
-            window.themeMode = id === "custom" ? "自定义" : id
+            appSettings.selectedImportedThemeId = ""
+            appSettings.themeMode = id === "custom" ? "自定义" : id
         }
-        appearanceSettings.sync()
     }
 
     function currentCustomThemePalette() {
@@ -691,8 +684,12 @@ ApplicationWindow {
         parts.push(keyName)
         const sequence = parts.join("+")
         if (windowsPlatform.setGlobalHotkey(sequence)) {
+            appSettings.globalHotkey = windowsPlatform.globalHotkey
+            if (appSettings.globalHotkey !== windowsPlatform.globalHotkey) {
+                window.failCapturedHotkey(sequence, "无法保存快捷键设置。")
+                return
+            }
             window.hotkeyDraft = windowsPlatform.globalHotkey
-            appearanceSettings.globalHotkey = windowsPlatform.globalHotkey
             window.hotkeyCaptureActive = false
             settingsPageLoader.item.hotkeyControl.focus = false
             window.historyMessage = "全局快捷键已更新。"
@@ -706,7 +703,7 @@ ApplicationWindow {
             window.openHotkeySettings()
             return
         }
-        window.hotkeyDraft = appearanceSettings.globalHotkey
+        window.hotkeyDraft = appSettings.globalHotkey
         window.hotkeyCaptureActive = true
         if (windowsPlatform.globalHotkey.length > 0 && !windowsPlatform.setGlobalHotkey("")) {
             window.hotkeyCaptureActive = false
@@ -731,11 +728,15 @@ ApplicationWindow {
 
     function applyStartWithWindows(enabled) {
         if (!windowsPlatform.setAutoStartEnabled(enabled)) {
-            appearanceSettings.startWithWindows = !enabled
             window.historyMessage = windowsPlatform.lastError
             return false
         }
-        appearanceSettings.startWithWindows = enabled
+        appSettings.startWithWindows = enabled
+        if (appSettings.startWithWindows !== enabled) {
+            if (!windowsPlatform.setAutoStartEnabled(appSettings.startWithWindows))
+                window.showStatusMessage(windowsPlatform.lastError)
+            return false
+        }
         window.historyMessage = enabled ? "已启用 Windows 开机启动。" : "已关闭 Windows 开机启动。"
         return true
     }
@@ -892,56 +893,30 @@ ApplicationWindow {
     readonly property color favoriteColor: customMode ? activeThemePalette.favorite : themeMode === "浅色" ? "#D97706" : "#F5B942"
     readonly property color onAccent: customMode ? activeThemePalette.onAccent : (nordMode ? "#1E232B" : "#FFFFFF")
 
-    Settings {
-        id: appearanceSettings
-        location: appPaths.settingsFileUrl
-        category: "Appearance"
-        property alias themeMode: window.themeMode
-        property alias selectedImportedThemeId: window.selectedImportedThemeId
-        // Legacy imported palettes are migrated into themes/*.json on startup.
-        property alias importedThemesJson: window.importedThemesJson
-        property alias windowSizeWidth: window.windowSizeWidth
-        property alias windowSizeHeight: window.windowSizeHeight
-        property alias resolutionLocked: window.resolutionLocked
-        property alias alwaysOnTop: window.alwaysOnTop
-        property alias autoHideOnBlur: window.autoHideOnBlur
-        property alias doubleClickToPaste: window.doubleClickToPaste
-        // Read once to migrate custom themes saved by earlier versions into the sidecar JSON file.
-        property string customThemeJson: ""
-        property string globalHotkey: "Ctrl+Shift+V"
-        property bool autoPasteIntoPreviousWindow: true
-        property bool startWithWindows: false
-        property string closeAction: "ask"
-        property int maximumEntries: 0
-        onMaximumEntriesChanged: historyModel.maximumEntries = maximumEntries
-        property int retentionHours: 0
-        onRetentionHoursChanged: historyModel.retentionHours = retentionHours
+    Connections {
+        target: appSettings
+        function onWriteFailed(message) { window.showStatusMessage(message) }
     }
 
     Component.onCompleted: {
-        historyModel.maximumEntries = appearanceSettings.maximumEntries
-        appearanceSettings.maximumEntries = historyModel.maximumEntries
-        historyModel.retentionHours = appearanceSettings.retentionHours
-        appearanceSettings.retentionHours = historyModel.retentionHours
-        window.windowSizeWidth = window.lockedWindowWidth
-        window.windowSizeHeight = window.lockedWindowHeight
-        window.width = window.windowSizeWidth
-        window.height = window.windowSizeHeight
+        window.width = window.lockedWindowWidth
+        window.height = window.lockedWindowHeight
         window.geometryReady = true
         windowSizeSaveTimer.stop()
-        if (window.themeMode === "跟随系统") {
-            window.themeMode = "暗色"
-            appearanceSettings.sync()
-        }
         let legacyTheme = ""
-        if (appearanceSettings.customThemeJson.length > 0) {
-            const savedTheme = window.parseCustomTheme(appearanceSettings.customThemeJson)
+        if (appSettings.customThemeJson.length > 0) {
+            const savedTheme = window.parseCustomTheme(appSettings.customThemeJson)
             if (savedTheme.ok)
-                legacyTheme = appearanceSettings.customThemeJson
+                legacyTheme = appSettings.customThemeJson
+            else
+                window.themeImportMessage = "旧自定义主题无效：" + savedTheme.error
         }
         const themeFile = appPaths.readCustomThemeFile(legacyTheme)
         if (themeFile.ok) {
-            appearanceSettings.customThemeJson = ""
+            if (themeFile.legacyMigrated)
+                appSettings.customThemeJson = ""
+            else if (legacyTheme.length > 0)
+                window.themeImportMessage = "现有自定义主题与旧设置不同，已保留两份内容。"
             const savedTheme = window.parseCustomTheme(themeFile.json)
             if (savedTheme.ok) {
                 window.customThemePalette = savedTheme.palette
@@ -954,8 +929,8 @@ ApplicationWindow {
         }
         window.loadImportedThemes()
         if (Qt.platform.os === "windows") {
-            window.hotkeyDraft = appearanceSettings.globalHotkey
-            if (appearanceSettings.startWithWindows
+            window.hotkeyDraft = appSettings.globalHotkey
+            if (appPaths.allowsSystemStartup && appSettings.startWithWindows
                     && !windowsPlatform.setAutoStartEnabled(true))
                 window.historyMessage = windowsPlatform.lastError
         }
@@ -974,10 +949,8 @@ ApplicationWindow {
                 window.showStatusMessage(windowsPlatform.lastError)
         }
         function onGlobalHotkeyChanged() {
-            if (!window.hotkeyCaptureActive) {
+            if (!window.hotkeyCaptureActive)
                 window.hotkeyDraft = windowsPlatform.globalHotkey
-                appearanceSettings.globalHotkey = windowsPlatform.globalHotkey
-            }
         }
         function onTrayAvailableChanged() {
             if (windowsPlatform.trayAvailable && !window.hotkeyCaptureActive) {
@@ -1149,13 +1122,13 @@ ApplicationWindow {
         }
 
         ContextMenuItem {
-            text: appearanceSettings.autoPasteIntoPreviousWindow ? "复制并粘贴　(Enter)" : "复制到剪贴板　(Enter)"
+            text: appSettings.autoPasteIntoPreviousWindow ? "复制并粘贴　(Enter)" : "复制到剪贴板　(Enter)"
             enabled: !entryContextMenu.targetSourceMissing
             onTriggered: window.triggerCopyAt(entryContextMenu.targetIndex, false)
         }
         ContextMenuItem {
             text: "仅复制到剪贴板　(Shift+Enter)"
-            visible: appearanceSettings.autoPasteIntoPreviousWindow
+            visible: appSettings.autoPasteIntoPreviousWindow
             height: visible ? implicitHeight : 0
             enabled: !entryContextMenu.targetSourceMissing
             onTriggered: window.triggerCopyAt(entryContextMenu.targetIndex, true)
@@ -1337,8 +1310,10 @@ ApplicationWindow {
                            pinWindowButton.hovered ? window.tileSurface : "transparent"
                 }
                 onClicked: {
-                    window.alwaysOnTop = !window.alwaysOnTop
-                    appearanceSettings.sync()
+                    const onTop = !window.alwaysOnTop
+                    appSettings.alwaysOnTop = onTop
+                    if (window.alwaysOnTop !== onTop)
+                        return
                     window.showStatusMessage(window.alwaysOnTop ? "窗口已置顶。" : "已取消窗口置顶。")
                 }
             }
@@ -1812,12 +1787,12 @@ ApplicationWindow {
                     acceptedButtons: Qt.LeftButton
                     onTapped: {
                         clipList.currentIndex = index
-                        if (!appearanceSettings.doubleClickToPaste && (!expanded || kind === "图片"))
+                        if (!appSettings.doubleClickToPaste && (!expanded || kind === "图片"))
                             window.triggerCopyAt(index, false)
                     }
                     onDoubleTapped: {
                         clipList.currentIndex = index
-                        if (appearanceSettings.doubleClickToPaste && (!expanded || kind === "图片"))
+                        if (appSettings.doubleClickToPaste && (!expanded || kind === "图片"))
                             window.triggerCopyAt(index, false)
                     }
                 }
@@ -2191,7 +2166,7 @@ ApplicationWindow {
                                 }
                             }
                             ToolButton {
-                                visible: appearanceSettings.autoPasteIntoPreviousWindow && !sourceMissing && (cardHover.hovered || entryCard.ListView.isCurrentItem)
+                                visible: appSettings.autoPasteIntoPreviousWindow && !sourceMissing && (cardHover.hovered || entryCard.ListView.isCurrentItem)
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 ToolTip.visible: hovered
@@ -2894,7 +2869,7 @@ ApplicationWindow {
                     Accessible.name: "保存到系统托盘并继续监听"
                     onClicked: {
                         if (rememberCloseChoice.checked)
-                            appearanceSettings.closeAction = "tray"
+                            appSettings.closeAction = "tray"
                         closeChoiceDialog.close()
                         window.performClose("tray")
                     }
@@ -2906,7 +2881,7 @@ ApplicationWindow {
                     Accessible.name: "退出程序"
                     onClicked: {
                         if (rememberCloseChoice.checked)
-                            appearanceSettings.closeAction = "exit"
+                            appSettings.closeAction = "exit"
                         closeChoiceDialog.close()
                         window.performClose("exit")
                     }
@@ -3011,9 +2986,9 @@ ApplicationWindow {
                         Layout.preferredWidth: 190
                         Layout.preferredHeight: 38
                         model: ["每次询问", "保存到托盘", "直接退出"]
-                        currentIndex: appearanceSettings.closeAction === "tray" ? 1 : appearanceSettings.closeAction === "exit" ? 2 : 0
+                        currentIndex: appSettings.closeAction === "tray" ? 1 : appSettings.closeAction === "exit" ? 2 : 0
                         Accessible.name: "右上角关闭按钮行为"
-                        onActivated: appearanceSettings.closeAction = ["ask", "tray", "exit"][currentIndex]
+                        onActivated: appSettings.closeAction = ["ask", "tray", "exit"][currentIndex]
                         background: Rectangle {
                             radius: 7
                             color: closeActionCombo.down ? window.selectedRow : window.inputSurface
@@ -3096,14 +3071,20 @@ ApplicationWindow {
                         objectName: "startWithWindowsCheckBox"
                         themeTokens: window
                         text: "启用"
-                        checked: appearanceSettings.startWithWindows
+                        checked: appPaths.allowsSystemStartup && appSettings.startWithWindows
+                        enabled: appPaths.allowsSystemStartup
                         Accessible.name: "登录 Windows 后启动并隐藏到托盘"
-                        onClicked: window.applyStartWithWindows(checked)
+                        onClicked: {
+                            if (!window.applyStartWithWindows(checked))
+                                checked = Qt.binding(() => appPaths.allowsSystemStartup && appSettings.startWithWindows)
+                        }
                     }
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "托盘不可用时窗口会显示。启动项只含程序路径和启动参数；配置与历史数据仍保存在软件数据目录。"
+                    text: appPaths.allowsSystemStartup
+                          ? "托盘不可用时窗口会显示。启动项只含程序路径和启动参数；配置与历史数据仍保存在软件数据目录。"
+                          : "调试和测试模式使用独立存储，无法启用开机启动。"
                     color: window.textMuted
                     font.pixelSize: 11
                     wrapMode: Text.Wrap
@@ -3131,8 +3112,7 @@ ApplicationWindow {
                         checked: window.autoHideOnBlur
                         Accessible.name: "窗口失去焦点时自动隐藏到托盘"
                         onToggled: {
-                            window.autoHideOnBlur = checked
-                            appearanceSettings.sync()
+                            appSettings.autoHideOnBlur = checked
                         }
                     }
                 }
@@ -3308,10 +3288,9 @@ ApplicationWindow {
                         Accessible.name: "锁定窗口分辨率，禁止拖拽调整大小"
                         onToggled: {
                             windowSizeSaveTimer.stop()
-                            window.windowSizeWidth = window.width
-                            window.windowSizeHeight = window.height
-                            window.resolutionLocked = checked
-                            appearanceSettings.sync()
+                            appSettings.windowSizeWidth = window.width
+                            appSettings.windowSizeHeight = window.height
+                            appSettings.resolutionLocked = checked
                         }
                     }
                 }
@@ -3573,7 +3552,7 @@ ApplicationWindow {
                             Layout.preferredWidth: 190
                             activeFocusOnTab: true
                             text: window.hotkeyCaptureActive ? "请按下组合键…（Esc 取消）" :
-                                  (appearanceSettings.globalHotkey.length > 0 ? appearanceSettings.globalHotkey : "尚未设置")
+                                  (appSettings.globalHotkey.length > 0 ? appSettings.globalHotkey : "尚未设置")
                             Accessible.name: window.hotkeyCaptureActive ? "正在录制全局快捷键，按 Escape 取消" :
                                              "当前全局快捷键：" + text + "，点击后录制"
                             onClicked: window.beginHotkeyCapture()
@@ -3622,9 +3601,9 @@ ApplicationWindow {
                         ThemeCheckBox {
                             themeTokens: window
                             text: "启用"
-                            checked: appearanceSettings.autoPasteIntoPreviousWindow
+                            checked: appSettings.autoPasteIntoPreviousWindow
                             Accessible.name: "复制后自动粘贴到上一个窗口"
-                            onToggled: appearanceSettings.autoPasteIntoPreviousWindow = checked
+                            onToggled: appSettings.autoPasteIntoPreviousWindow = checked
                         }
                     }
                     Rectangle { Layout.fillWidth: true; height: 1; color: window.line }
@@ -3651,8 +3630,7 @@ ApplicationWindow {
                             checked: window.doubleClickToPaste
                             Accessible.name: "双击记录再复制粘贴"
                             onToggled: {
-                                window.doubleClickToPaste = checked
-                                appearanceSettings.sync()
+                                appSettings.doubleClickToPaste = checked
                             }
                         }
                     }
@@ -3677,7 +3655,7 @@ ApplicationWindow {
                         id: retentionEnabled
                         themeTokens: window
                         text: "启用自动删除过期记录"
-                        checked: appearanceSettings.retentionHours > 0
+                        checked: appSettings.retentionHours > 0
                         Accessible.name: text
                     }
                     RowLayout {
@@ -3690,9 +3668,9 @@ ApplicationWindow {
                             enabled: retentionEnabled.checked
                             from: 1
                             to: retentionUnit.currentIndex === 1 ? 3650 : 87600
-                            value: appearanceSettings.retentionHours > 0
-                                   ? (retentionUnit.currentIndex === 1 ? appearanceSettings.retentionHours / 24
-                                                                       : appearanceSettings.retentionHours) : 30
+                            value: appSettings.retentionHours > 0
+                                   ? (retentionUnit.currentIndex === 1 ? appSettings.retentionHours / 24
+                                                                       : appSettings.retentionHours) : 30
                             editable: true
                             palette.text: window.textMain
                             palette.buttonText: window.textMain
@@ -3707,7 +3685,7 @@ ApplicationWindow {
                             Layout.preferredWidth: 90
                             enabled: retentionEnabled.checked
                             model: ["小时", "天"]
-                            currentIndex: appearanceSettings.retentionHours === 0 || appearanceSettings.retentionHours % 24 === 0 ? 1 : 0
+                            currentIndex: appSettings.retentionHours === 0 || appSettings.retentionHours % 24 === 0 ? 1 : 0
                             palette.text: window.textMain
                             palette.buttonText: window.textMain
                             palette.button: window.inputSurface
@@ -3730,8 +3708,8 @@ ApplicationWindow {
                         spacing: 12
                         Text {
                             Layout.fillWidth: true
-                            text: appearanceSettings.retentionHours > 0
-                                  ? "当前：保留最近 " + appearanceSettings.retentionHours + " 小时的非收藏记录"
+                            text: appSettings.retentionHours > 0
+                                  ? "当前：保留最近 " + appSettings.retentionHours + " 小时的非收藏记录"
                                   : "当前：永久保留，不自动删除"
                             color: window.textMuted
                             wrapMode: Text.Wrap
@@ -3743,13 +3721,15 @@ ApplicationWindow {
                             text: "应用保留设置"
                             primaryAction: (retentionEnabled.checked
                                             ? retentionDuration.value * (retentionUnit.currentIndex === 1 ? 24 : 1)
-                                            : 0) !== appearanceSettings.retentionHours
+                                            : 0) !== appSettings.retentionHours
                             Accessible.name: text
                             onClicked: {
-                                appearanceSettings.retentionHours = retentionEnabled.checked
+                                const hours = retentionEnabled.checked
                                         ? retentionDuration.value * (retentionUnit.currentIndex === 1 ? 24 : 1) : 0
-                                appearanceSettings.sync()
-                                window.showStatusMessage(appearanceSettings.retentionHours > 0
+                                appSettings.retentionHours = hours
+                                if (appSettings.retentionHours !== hours)
+                                    return
+                                window.showStatusMessage(appSettings.retentionHours > 0
                                         ? "保留设置已生效，过期的非收藏记录将自动删除。" : "已关闭定时删除，历史将永久保留。")
                             }
                         }
@@ -3775,7 +3755,7 @@ ApplicationWindow {
                         id: maximumEntriesEnabled
                         themeTokens: window
                         text: "启用总条目数量上限"
-                        checked: appearanceSettings.maximumEntries > 0
+                        checked: appSettings.maximumEntries > 0
                         Accessible.name: text
                     }
                     RowLayout {
@@ -3788,7 +3768,7 @@ ApplicationWindow {
                             enabled: maximumEntriesEnabled.checked
                             from: 1
                             to: 2147483647
-                            value: appearanceSettings.maximumEntries > 0 ? appearanceSettings.maximumEntries : 10000
+                            value: appSettings.maximumEntries > 0 ? appSettings.maximumEntries : 10000
                             editable: true
                             palette.text: window.textMain
                             palette.buttonText: window.textMain
@@ -3813,8 +3793,8 @@ ApplicationWindow {
                         spacing: 12
                         Text {
                             Layout.fillWidth: true
-                            text: appearanceSettings.maximumEntries > 0
-                                  ? "当前：最多 " + appearanceSettings.maximumEntries + " 条，收藏受保护"
+                            text: appSettings.maximumEntries > 0
+                                  ? "当前：最多 " + appSettings.maximumEntries + " 条，收藏受保护"
                                   : "当前：无数量上限"
                             color: window.textMuted
                             font.pixelSize: 11
@@ -3825,12 +3805,14 @@ ApplicationWindow {
                             themeTokens: window
                             text: "应用数量上限"
                             primaryAction: (maximumEntriesEnabled.checked ? maximumEntriesValue.value : 0)
-                                           !== appearanceSettings.maximumEntries
+                                           !== appSettings.maximumEntries
                             Accessible.name: text
                             onClicked: {
-                                appearanceSettings.maximumEntries = maximumEntriesEnabled.checked ? maximumEntriesValue.value : 0
-                                appearanceSettings.sync()
-                                window.showStatusMessage(appearanceSettings.maximumEntries > 0
+                                const count = maximumEntriesEnabled.checked ? maximumEntriesValue.value : 0
+                                appSettings.maximumEntries = count
+                                if (appSettings.maximumEntries !== count)
+                                    return
+                                window.showStatusMessage(appSettings.maximumEntries > 0
                                         ? "数量上限已生效，超限的非收藏记录将自动清理。" : "已关闭数量上限。")
                             }
                         }
@@ -3927,7 +3909,9 @@ ApplicationWindow {
                     Rectangle { Layout.fillWidth: true; height: 1; color: window.line }
                     Text {
                         Layout.fillWidth: true
-                        text: "选择一个可写的空文件夹。应用后重启，程序会在服务启动前复制数据；原目录保留。"
+                        text: appPaths.allowsDataDirectoryChange
+                              ? "选择一个可写的空文件夹。应用后重启，程序会在服务启动前复制数据；原目录保留。"
+                              : "调试和测试模式固定使用独立的数据目录。"
                         color: window.textMuted
                         font.pixelSize: 11
                         wrapMode: Text.Wrap
@@ -3958,6 +3942,7 @@ ApplicationWindow {
                         SettingsActionButton {
                             id: storageFolderButton
                             themeTokens: window
+                            enabled: appPaths.allowsDataDirectoryChange
                             text: "选择文件夹…"
                             Accessible.name: "选择数据存储文件夹"
                             onClicked: storageFolderDialog.open()
@@ -3967,16 +3952,16 @@ ApplicationWindow {
                             text: "安排迁移"
                             primaryAction: true
                             Accessible.name: "安排数据目录迁移，在下次启动时应用"
-                            enabled: window.pendingStorageDirectory !== (appPaths.pendingDataDirectory.length > 0
+                            enabled: appPaths.allowsDataDirectoryChange
+                                     && window.pendingStorageDirectory !== (appPaths.pendingDataDirectory.length > 0
                                                                           ? appPaths.pendingDataDirectory
                                                                           : appPaths.currentDataDirectory)
                             onClicked: {
-                                appearanceSettings.sync()
                                 if (appPaths.setDataDirectory(window.pendingStorageDirectory)) {
                                     window.storageError = "迁移已安排。重启后切换目录；本次运行继续使用原目录。"
                                     window.storageErrorIsFailure = false
                                 } else {
-                                    window.storageError = "无法应用：目标需为空且可写，程序目录也必须可写。"
+                                    window.storageError = "无法应用：目标需为空且可写，软件存储目录也必须可写。"
                                     window.storageErrorIsFailure = true
                                 }
                             }

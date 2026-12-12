@@ -20,8 +20,8 @@ ImageStoreStatus failure(ImageStoreError error)
 
 } // namespace
 
-ImageStore::ImageStore(QString imagesDirectory)
-    : m_imagesDirectory(std::move(imagesDirectory)),
+ImageStore::ImageStore(QString imagesDirectory, bool createDirectory)
+    : m_imagesDirectory(std::move(imagesDirectory)), m_createDirectory(createDirectory),
       m_ownerThread(QThread::currentThread())
 {
 }
@@ -32,7 +32,9 @@ ImageStoreStatus ImageStore::store(const QImage &image)
         return failure(ImageStoreError::WrongThread);
     if (image.isNull())
         return failure(ImageStoreError::InvalidImage);
-    if (!QDir().mkpath(m_imagesDirectory))
+    const QFileInfo directory(m_imagesDirectory);
+    if (directory.isSymLink() || directory.isJunction()
+        || (!directory.isDir() && (!m_createDirectory || !QDir().mkpath(m_imagesDirectory))))
         return failure(ImageStoreError::DirectoryUnavailable);
 
     // Keep the PNG off the heap and publish it on the same volume only after hashing.

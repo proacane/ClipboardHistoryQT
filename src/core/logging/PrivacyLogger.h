@@ -25,7 +25,7 @@ public:
         FlushFailed
     };
 
-    PrivacyLogger();
+    explicit PrivacyLogger(const QString &dataDirectory);
     ~PrivacyLogger();
 
     PrivacyLogger(const PrivacyLogger &) = delete;
@@ -53,6 +53,7 @@ private:
     void run();
     bool rotate(QFile &file, const QString &path);
 
+    const QString dataDirectory_;
     std::mutex mutex_;
     std::condition_variable condition_;
     std::deque<Record> queue_;

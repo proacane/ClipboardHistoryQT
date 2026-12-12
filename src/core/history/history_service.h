@@ -65,7 +65,8 @@ struct HistoryLegacyImportResult {
 
 class HistoryService final {
 public:
-    HistoryService(QString databaseFilePath, QString imagesDirectory);
+    HistoryService(QString databaseFilePath, QString imagesDirectory,
+                   HistoryRepository::OpenMode mode = HistoryRepository::OpenMode::CreateIfMissing);
 
     HistoryServiceStatus initialize();
     HistoryRecordResult record(const HistoryCapture& capture);

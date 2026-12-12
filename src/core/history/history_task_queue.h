@@ -17,6 +17,8 @@ public:
 
     explicit HistoryTaskQueue(QString databaseFilePath, QString imagesDirectory,
                               QObject *parent = nullptr);
+    HistoryTaskQueue(QString databaseFilePath, QString imagesDirectory,
+                     HistoryRepository::OpenMode openMode, QObject *parent = nullptr);
     ~HistoryTaskQueue() override;
 
     SubmitResult submit(const HistoryCapture &capture);

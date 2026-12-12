@@ -24,10 +24,10 @@ bool sourceFilesMissing(const QStringList &paths)
 
 } // namespace
 
-HistoryService::HistoryService(QString databaseFilePath, QString imagesDirectory)
+HistoryService::HistoryService(QString databaseFilePath, QString imagesDirectory, HistoryRepository::OpenMode mode)
     : m_ownerThread(QThread::currentThread()),
-      m_repository(std::move(databaseFilePath)),
-      m_imageStore(std::move(imagesDirectory))
+      m_repository(std::move(databaseFilePath), mode),
+      m_imageStore(std::move(imagesDirectory), mode == HistoryRepository::OpenMode::CreateIfMissing)
 {
 }
 

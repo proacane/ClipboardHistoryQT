@@ -79,7 +79,8 @@ struct LegacyImportRecordResult {
 
 class HistoryRepository final {
 public:
-    explicit HistoryRepository(QString databaseFilePath);
+    enum class OpenMode { CreateIfMissing, Existing };
+    explicit HistoryRepository(QString databaseFilePath, OpenMode mode = OpenMode::CreateIfMissing);
     ~HistoryRepository();
 
     HistoryRepository(const HistoryRepository&) = delete;
@@ -116,6 +117,7 @@ private:
     bool readTotalCount(qint64 &count);
 
     QString m_databaseFilePath;
+    OpenMode m_openMode;
     QString m_connectionName;
     QThread* m_ownerThread;
     QSqlDatabase m_database;

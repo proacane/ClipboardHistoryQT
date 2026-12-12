@@ -24,7 +24,7 @@ public:
     enum class InstanceResult { Primary, Forwarded, Error };
     Q_ENUM(InstanceResult)
 
-    explicit WindowsPlatformController(QObject *parent = nullptr);
+    explicit WindowsPlatformController(bool systemStartupAllowed, QObject *parent = nullptr);
     ~WindowsPlatformController() override;
 
     InstanceResult acquireSingleInstance(const QString &instanceKey, const QString &lockDirectory);
@@ -68,6 +68,7 @@ private:
     bool forwardActivationRequest();
     void setError(const QString &error);
     void setTrayAvailable(bool available);
+    const bool m_systemStartupAllowed;
     QLocalServer m_server;
     std::unique_ptr<QLockFile> m_instanceLock;
     void *m_instanceMutex = nullptr;
