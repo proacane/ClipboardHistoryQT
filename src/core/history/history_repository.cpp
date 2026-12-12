@@ -17,8 +17,6 @@
 namespace ClipboardHistory::Core {
 namespace {
 
-constexpr int SchemaVersion = 6;
-
 RepositoryStatus failure(RepositoryError error)
 {
     return {error};
@@ -169,7 +167,7 @@ RepositoryStatus HistoryRepository::initialize()
         } else {
             const int schemaVersion = query.value(0).toInt();
             query.finish();
-            if (schemaVersion < 0 || schemaVersion > SchemaVersion
+            if (schemaVersion < 0 || schemaVersion > HistoryRepository::schemaVersion()
                 || (schemaVersion == 0 && m_openMode == OpenMode::Existing)) {
                 setupError = RepositoryError::UnsupportedSchemaVersion;
             } else if (schemaVersion == 0

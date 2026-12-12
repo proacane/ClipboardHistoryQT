@@ -2695,6 +2695,82 @@ ApplicationWindow {
         }
     }
 
+    FolderDialog {
+        id: backupFolderDialog
+        title: "选择备份保存位置"
+        onAccepted: {
+            window.storageError = "正在生成备份，请稍候…"
+            window.storageErrorIsFailure = false
+            const folder = selectedFolder
+            Qt.callLater(function() {
+                const result = appPaths.createBackup(folder)
+                window.storageErrorIsFailure = !result.ok
+                window.storageError = result.ok ? "备份已保存至：" + result.path : result.error
+            })
+        }
+    }
+
+    FolderDialog {
+        id: restoreFolderDialog
+        title: "选择包含校验清单的备份文件夹"
+        onAccepted: {
+            restoreConfirmDialog.backupFolder = selectedFolder
+            restoreConfirmDialog.open()
+        }
+    }
+
+    Dialog {
+        id: restoreConfirmDialog
+        parent: window.contentItem
+        anchors.centerIn: parent
+        width: Math.min(window.width - 48, 440)
+        modal: true
+        title: "从备份恢复？"
+        property url backupFolder
+        background: Rectangle { color: window.surface; border.color: window.line; radius: 10 }
+        header: Label {
+            text: restoreConfirmDialog.title
+            color: window.textMain
+            font.pixelSize: 14
+            font.weight: Font.DemiBold
+            padding: 16
+            bottomPadding: 4
+        }
+        contentItem: Text {
+            text: "程序将验证备份并保存为独立档案。下次启动时切换，当前历史和备份原件都会保留。恢复档案中的自动清理、开机启动和自动粘贴偏好会设为关闭。"
+            color: window.textMuted
+            font.pixelSize: 12
+            padding: 16
+            topPadding: 8
+            wrapMode: Text.Wrap
+        }
+        footer: RowLayout {
+            spacing: 8
+            Item { Layout.fillWidth: true }
+            SettingsActionButton {
+                themeTokens: window
+                text: "取消"
+                onClicked: restoreConfirmDialog.reject()
+            }
+            SettingsActionButton {
+                themeTokens: window
+                text: "验证并安排恢复"
+                primaryAction: true
+                onClicked: restoreConfirmDialog.accept()
+            }
+        }
+        onAccepted: {
+            window.storageError = "正在验证并复制备份，请稍候…"
+            window.storageErrorIsFailure = false
+            const folder = backupFolder
+            Qt.callLater(function() {
+                const result = appPaths.scheduleRestore(folder)
+                window.storageErrorIsFailure = !result.ok
+                window.storageError = result.ok ? "恢复已安排。退出程序后重新打开即可切换档案。" : result.error
+            })
+        }
+    }
+
     Loader {
         id: deleteDialogLoader
         active: false
@@ -3848,7 +3924,7 @@ ApplicationWindow {
             SettingsSection {
                 Layout.fillWidth: true
                 heading: "数据存储"
-                description: "SQLite 数据库路径与旧版历史迁移"
+                description: "管理历史、主题、备份与数据目录"
                 iconText: "database"
                 iconColor: window.accent
                 surfaceColor: window.surface
@@ -3907,6 +3983,60 @@ ApplicationWindow {
                         }
                     }
                     Rectangle { Layout.fillWidth: true; height: 1; color: window.line }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 7
+                        visible: appPaths.allowsDataDirectoryChange
+                        Text {
+                            text: "备份与恢复"
+                            color: window.textMain
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: appPaths.pendingRestoreDirectory.length > 0
+                                  ? "已安排下次启动时切换到恢复档案。"
+                                  : "备份包含历史、图片、偏好和用户主题。备份文件夹未加密，请保存在自己信任的位置。"
+                            color: window.textMuted
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            SettingsActionButton {
+                                themeTokens: window
+                                text: "创建备份…"
+                                onClicked: backupFolderDialog.open()
+                            }
+                            SettingsActionButton {
+                                themeTokens: window
+                                text: "从备份恢复…"
+                                enabled: appPaths.pendingDataDirectory.length === 0
+                                         && appPaths.pendingRestoreDirectory.length === 0
+                                onClicked: restoreFolderDialog.open()
+                            }
+                            SettingsActionButton {
+                                themeTokens: window
+                                text: "取消恢复"
+                                visible: appPaths.pendingRestoreDirectory.length > 0
+                                onClicked: {
+                                    const canceled = appPaths.cancelRestore()
+                                    window.storageErrorIsFailure = !canceled
+                                    window.storageError = canceled
+                                        ? "已取消下次启动时的恢复，已验证的副本仍保留。"
+                                        : "无法取消恢复，请检查存储目录的写入权限。"
+                                }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        visible: appPaths.allowsDataDirectoryChange
+                        height: 1
+                        color: window.line
+                    }
                     Text {
                         Layout.fillWidth: true
                         text: appPaths.allowsDataDirectoryChange
@@ -3942,10 +4072,25 @@ ApplicationWindow {
                         SettingsActionButton {
                             id: storageFolderButton
                             themeTokens: window
-                            enabled: appPaths.allowsDataDirectoryChange
+                            enabled: appPaths.allowsDataDirectoryChange && appPaths.pendingRestoreDirectory.length === 0
                             text: "选择文件夹…"
                             Accessible.name: "选择数据存储文件夹"
                             onClicked: storageFolderDialog.open()
+                        }
+                        SettingsActionButton {
+                            themeTokens: window
+                            text: "取消迁移"
+                            visible: appPaths.pendingDataDirectory.length > 0
+                            onClicked: {
+                                const canceled = appPaths.setDataDirectory(appPaths.currentDataDirectory)
+                                window.storageErrorIsFailure = !canceled
+                                if (canceled) {
+                                    window.pendingStorageDirectory = appPaths.currentDataDirectory
+                                    window.storageError = "已取消迁移，继续使用当前目录。"
+                                } else {
+                                    window.storageError = "无法取消迁移，请检查存储目录的写入权限。"
+                                }
+                            }
                         }
                         SettingsActionButton {
                             themeTokens: window
@@ -3953,6 +4098,7 @@ ApplicationWindow {
                             primaryAction: true
                             Accessible.name: "安排数据目录迁移，在下次启动时应用"
                             enabled: appPaths.allowsDataDirectoryChange
+                                     && appPaths.pendingRestoreDirectory.length === 0
                                      && window.pendingStorageDirectory !== (appPaths.pendingDataDirectory.length > 0
                                                                           ? appPaths.pendingDataDirectory
                                                                           : appPaths.currentDataDirectory)

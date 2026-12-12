@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QQueue>
 #include <QThread>
+#include <functional>
 
 namespace ClipboardHistory::Core {
 
@@ -35,6 +36,7 @@ public:
     bool setMaximumEntries(int maximum);
     static constexpr int maxRetentionHours() { return 24 * 3650; }
     bool importLegacy(QString databaseFilePath, QString imagesDirectory);
+    bool runBackup(const std::function<void()> &operation);
     enum class ShutdownMode { DrainAll, SkipPendingPages };
     void shutdown(ShutdownMode mode = ShutdownMode::DrainAll);
     bool isStopping() const { return m_stopping; }

@@ -44,6 +44,7 @@ target_sources(ClipboardHistory
     PRIVATE
         src/core/settings/app_paths.h
         src/core/settings/app_paths.cpp
+        src/core/settings/storage_snapshot.cpp
         src/core/settings/app_settings.h
         src/core/settings/app_settings.cpp
         src/core/settings/ini_file.cpp
@@ -131,9 +132,14 @@ if(BUILD_TESTING)
         set_tests_properties(${test_name} PROPERTIES
             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-scratch" TIMEOUT 30)
     endforeach()
-    target_sources(app_paths_test PRIVATE src/core/settings/app_paths.cpp
-        src/core/history/history_repository.cpp src/core/history/image_store.cpp resources/app_icons.qrc)
+    target_sources(app_paths_test PRIVATE src/core/settings/app_paths.cpp src/core/settings/storage_snapshot.cpp
+        src/core/history/history_repository.cpp src/core/history/image_store.cpp resources/app_icons.qrc
+        src/core/history/history_task_queue.cpp src/core/history/history_worker.cpp
+        src/core/history/history_service.cpp src/core/import/legacy_importer.cpp)
     set_target_properties(app_paths_test PROPERTIES AUTORCC ON)
+    add_test(NAME storage_backup_restore_test COMMAND app_paths_test --backup-restore)
+    set_tests_properties(storage_backup_restore_test PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-scratch" TIMEOUT 30)
 
     add_executable(history_image_preview_test tests/history_image_preview_test.cpp
         src/core/history/image_store.cpp)

@@ -196,6 +196,7 @@ WindowsPlatformController::acquireSingleInstance(const QString &instanceKey, con
     }
 
     m_instanceLock = std::make_unique<QLockFile>(QDir(canonicalLockDirectory).filePath(lockName));
+    m_instanceLock->setStaleLockTime(0);
     if (m_instanceLock->tryLock(0)) {
         QLocalServer::removeServer(m_serverName);
         if (m_server.listen(m_serverName))

@@ -5,6 +5,7 @@
 #include <QString>
 #include <QVariantMap>
 #include <QUrl>
+#include <functional>
 #include <memory>
 
 namespace ClipboardHistory::Core {
@@ -15,6 +16,7 @@ class AppPaths final : public QObject
     Q_PROPERTY(QString currentDataDirectory READ currentDataDirectory NOTIFY dataDirectoryChanged)
     Q_PROPERTY(QString pendingDataDirectory READ pendingDataDirectory NOTIFY dataDirectoryChanged)
     Q_PROPERTY(QUrl currentDataDirectoryUrl READ currentDataDirectoryUrl NOTIFY dataDirectoryChanged)
+    Q_PROPERTY(QString pendingRestoreDirectory READ pendingRestoreDirectory NOTIFY dataDirectoryChanged)
     Q_PROPERTY(bool allowsSystemStartup READ allowsSystemStartup CONSTANT)
     Q_PROPERTY(bool allowsDataDirectoryChange READ allowsDataDirectoryChange CONSTANT)
 
@@ -28,6 +30,13 @@ public:
     bool prepareControlDirectory();
     bool prepareDataDirectory();
     bool applyPendingDataDirectoryChange();
+    bool applyPendingRestore();
+
+    using BackupRunner = std::function<bool(const std::function<void()> &)>;
+    void setBackupRunner(BackupRunner runner);
+    Q_INVOKABLE QVariantMap createBackup(const QUrl &parent);
+    Q_INVOKABLE QVariantMap scheduleRestore(const QUrl &backup);
+    Q_INVOKABLE bool cancelRestore();
 
     QString controlDirectory() const { return controlDirectory_; }
     QString bootstrapFilePath() const;
@@ -39,6 +48,7 @@ public:
     QString configFilePath() const;
     QString currentDataDirectory() const { return dataDirectory_; }
     QString pendingDataDirectory() const { return pendingDirectory_; }
+    QString pendingRestoreDirectory() const { return pendingRestore_; }
     QUrl currentDataDirectoryUrl() const;
     QString customThemeFilePath() const;
     bool allowsSystemStartup() const { return allowsDataDirectoryChange(); }
@@ -57,7 +67,9 @@ signals:
 
 private:
     bool fail(const QString &message);
-    bool saveBootstrap(const QString &dataDirectory, const QString &pendingDirectory);
+    bool saveBootstrap(const QString &dataDirectory, const QString &pendingDirectory,
+                       bool themesInData, const QString &pendingRestore = {});
+    QString themeDirectory() const;
     bool copyLegacyThemes() const;
 
     Mode mode_;
@@ -65,6 +77,9 @@ private:
     QString controlDirectory_;
     QString dataDirectory_;
     QString pendingDirectory_;
+    QString pendingRestore_;
+    bool themesInData_ = false;
+    BackupRunner backupRunner_;
     QString error_;
     bool fresh_ = false;
     bool registered_ = false;

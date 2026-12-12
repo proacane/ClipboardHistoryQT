@@ -30,6 +30,8 @@ public:
     explicit AppSettings(const QString &filePath, bool createIfMissing = true);
 
     QString errorString() const { return error_; }
+    static QString validateExistingFile(const QString &filePath);
+    static bool useSafeRestoreDefaults(const QString &filePath);
 
     QString themeMode() const { return values_[ThemeMode].toString(); }
     QString selectedImportedThemeId() const { return values_[SelectedImportedThemeId].toString(); }

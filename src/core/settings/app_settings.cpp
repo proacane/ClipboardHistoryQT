@@ -20,6 +20,18 @@ QString settingKey(const char *category, const char *name)
     return QString::fromLatin1(category) + QLatin1Char('/') + QString::fromLatin1(name);
 }
 
+QString readSettingsVersion(QSettings &settings, int &version)
+{
+    settings.sync();
+    bool ok = false;
+    version = settings.value(versionKey, 0).toString().toInt(&ok);
+    if (settings.status() != QSettings::NoError)
+        return QStringLiteral("无法读取设置文件，或 INI 格式损坏。");
+    if (!ok || version < 0 || version > currentSchemaVersion)
+        return QStringLiteral("设置文件版本无效或高于当前程序支持的版本。");
+    return {};
+}
+
 bool isSupportedHotkey(Qt::Key key)
 {
     if ((key >= Qt::Key_A && key <= Qt::Key_Z) || (key >= Qt::Key_0 && key <= Qt::Key_9)
@@ -96,17 +108,10 @@ AppSettings::AppSettings(const QString &filePath, bool createIfMissing)
     }
 
     QSettings settings(filePath_, QSettings::IniFormat);
-    settings.sync();
-    bool versionOk = false;
-    const int version = settings.value(versionKey, 0).toString().toInt(&versionOk);
-    if (settings.status() != QSettings::NoError) {
-        error_ = QStringLiteral("无法读取设置文件，或 INI 格式损坏。");
+    int version = 0;
+    error_ = readSettingsVersion(settings, version);
+    if (!error_.isEmpty())
         return;
-    }
-    if (!versionOk || version < 0 || version > currentSchemaVersion) {
-        error_ = QStringLiteral("设置文件版本无效或高于当前程序支持的版本。");
-        return;
-    }
 
     QVariantMap upgraded;
     for (std::size_t i = 0; i < definitions_.size(); ++i) {
@@ -129,6 +134,28 @@ AppSettings::AppSettings(const QString &filePath, bool createIfMissing)
         if (!updateIni(filePath_, upgraded))
             error_ = QStringLiteral("无法保存设置迁移，请检查设置文件和目录的写入权限。");
     }
+}
+
+QString AppSettings::validateExistingFile(const QString &filePath)
+{
+    const QFileInfo info(filePath);
+    if (!info.isFile() || info.isSymLink() || info.isJunction())
+        return QStringLiteral("设置文件缺失或不可用。");
+    QSettings settings(filePath, QSettings::IniFormat);
+    int version = 0;
+    return readSettingsVersion(settings, version);
+}
+
+bool AppSettings::useSafeRestoreDefaults(const QString &filePath)
+{
+    QVariantMap values;
+    for (const Field field : {RetentionHours, MaximumEntries, StartWithWindows,
+                              AutoPasteIntoPreviousWindow, DoubleClickToPaste}) {
+        const Setting &setting = definitions_[field];
+        values.insert(settingKey(setting.category, setting.name),
+                      field == AutoPasteIntoPreviousWindow ? QVariant(false) : setting.defaultValue);
+    }
+    return updateIni(filePath, values);
 }
 
 QVariant AppSettings::validate(Field field, const QVariant &value)

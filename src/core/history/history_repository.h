@@ -79,6 +79,7 @@ struct LegacyImportRecordResult {
 
 class HistoryRepository final {
 public:
+    static constexpr int schemaVersion() { return 6; }
     enum class OpenMode { CreateIfMissing, Existing };
     explicit HistoryRepository(QString databaseFilePath, OpenMode mode = OpenMode::CreateIfMissing);
     ~HistoryRepository();

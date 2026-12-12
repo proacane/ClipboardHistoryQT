@@ -172,6 +172,15 @@ bool HistoryTaskQueue::importLegacy(QString databaseFilePath, QString imagesDire
     return true;
 }
 
+bool HistoryTaskQueue::runBackup(const std::function<void()> &operation)
+{
+    if (!m_ready || m_stopping || QThread::currentThread() != thread())
+        return false;
+    // Serialize with SQLite writes, image deletion, import and retention. Blocking
+    // the caller also keeps the UI-owned settings and themes stable during backup.
+    return QMetaObject::invokeMethod(m_worker, operation, Qt::BlockingQueuedConnection);
+}
+
 void HistoryTaskQueue::shutdown(ShutdownMode mode)
 {
     if (m_stopping)

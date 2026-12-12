@@ -1,6 +1,7 @@
 #include "app_paths.h"
 
 #include "ini_file.h"
+#include "storage_snapshot.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -8,11 +9,17 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonParseError>
+#include <QMap>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryFile>
+#include <QTemporaryDir>
+#include <QDateTime>
+#include <QStorageInfo>
+#include <QUuid>
+#include <utility>
 
 namespace ClipboardHistory::Core {
 namespace {
@@ -21,6 +28,8 @@ const auto bootstrapName = QStringLiteral("ClipboardHistory.ini");
 const auto activeKey = QStringLiteral("Storage/dataDirectory");
 const auto defaultKey = QStringLiteral("Storage/useDefaultDataDirectory");
 const auto pendingKey = QStringLiteral("Storage/pendingDataDirectory");
+const auto themesInDataKey = QStringLiteral("Storage/themesInDataDirectory");
+const auto restoreKey = QStringLiteral("Storage/pendingRestore");
 const auto profileKey = QStringLiteral("Storage/profile");
 const auto profileFileName = QStringLiteral(".clipboardhistory-profile");
 const auto registrationName = QStringLiteral(".clipboardhistory-registered");
@@ -156,53 +165,45 @@ void rollbackCopiedFiles(const QStringList &files, const QStringList &directorie
         QDir().rmdir(*it);
 }
 
-bool copyDirectoryContents(const QDir &source, const QDir &destination,
-                           QStringList &copiedFiles, QStringList &createdDirectories, bool topLevel = true)
+std::unique_ptr<QLockFile> storageLock(const QString &path)
 {
-    if (!QFileInfo(source.path()).isReadable())
-        return false;
-    for (const QFileInfo &info : source.entryInfoList(directoryEntries)) {
-        const QString name = info.fileName();
-        if (topLevel && (name == dataLockName || name == QStringLiteral("cache")
-                        || (name.startsWith(QStringLiteral("ClipboardHistory-")) && name.endsWith(QStringLiteral(".lock")))))
-            continue;
-        if (isLink(info))
-            return false;
-
-        const QString destinationPath = destination.filePath(name);
-        if (info.isDir()) {
-            if (!destination.mkdir(name))
-                return false;
-            createdDirectories.append(destinationPath);
-            if (!copyDirectoryContents(QDir(info.filePath()), QDir(destinationPath),
-                                       copiedFiles, createdDirectories, false))
-                return false;
-        } else if (info.isFile()) {
-            if (!QFile::copy(info.filePath(), destinationPath))
-                return false;
-            copiedFiles.append(destinationPath);
-        } else {
-            return false;
-        }
-    }
-    return true;
+    const QFileInfo info(childPath(path, dataLockName));
+    if (present(info) && (!info.isFile() || isLink(info)))
+        return {};
+    auto lock = std::make_unique<QLockFile>(info.filePath());
+    // Only Qt's process checks can expire a lock held by a long-running instance.
+    lock->setStaleLockTime(0);
+    return lock->tryLock(0) ? std::move(lock) : nullptr;
 }
 
-bool copyThemeIfNeeded(const QFileInfo &source, const QString &destinationPath)
+bool emptyTransferTarget(const QString &directory)
 {
-    QFile input(source.filePath());
-    if (!source.isFile() || isLink(source) || !input.open(QIODevice::ReadOnly))
-        return false;
-    const QByteArray contents = input.read(maxThemeBytes + 1);
-    if (input.error() != QFileDevice::NoError || contents.size() > maxThemeBytes)
-        return false;
+    const QStringList entries = QDir(directory).entryList(directoryEntries);
+    return entries.isEmpty() || entries == QStringList{dataLockName};
+}
 
-    const QFileInfo destination(destinationPath);
-    if (!present(destination))
-        return writeFile(destinationPath, contents);
-    QFile existing(destinationPath);
-    return destination.isFile() && !isLink(destination) && existing.open(QIODevice::ReadOnly)
-        && existing.read(maxThemeBytes + 1) == contents;
+bool isRestoreDirectoryName(const QString &name)
+{
+    static const QRegularExpression pattern(QStringLiteral(R"(\Arestored-[A-Za-z0-9]{6}\z)"));
+    return pattern.match(name).hasMatch();
+}
+
+QVariantMap transferResult(const QString &error, const QString &path = {})
+{
+    return {{QStringLiteral("ok"), error.isEmpty()}, {QStringLiteral("error"), error},
+            {QStringLiteral("path"), path}};
+}
+
+bool writeNewTheme(const QString &path, const QByteArray &contents)
+{
+    QTemporaryFile file(QFileInfo(path).dir().filePath(QStringLiteral(".clipboardhistory-theme-XXXXXX")));
+    if (!file.open() || file.write(contents) != contents.size() || !file.flush())
+        return false;
+    file.close();
+    if (!file.rename(path))
+        return false;
+    file.setAutoRemove(false);
+    return true;
 }
 
 } // namespace
@@ -260,6 +261,8 @@ bool AppPaths::resolve()
 
     error_.clear();
     pendingDirectory_.clear();
+    pendingRestore_.clear();
+    themesInData_ = false;
     const QString defaultDirectory = childPath(controlDirectory_, QStringLiteral("data"));
     dataDirectory_ = defaultDirectory;
     fresh_ = false;
@@ -310,6 +313,15 @@ bool AppPaths::resolve()
             || (!hasProfile && (hasRegistration || !allowsDataDirectoryChange())))
             return fail(QStringLiteral("存储配置与当前运行模式不匹配。"));
         pendingDirectory_ = pending;
+        const QString themeLocation = settings.value(themesInDataKey).toString();
+        themesInData_ = themeLocation == QStringLiteral("true");
+        const QString restore = settings.value(restoreKey).toString();
+        if ((!themeLocation.isEmpty() && !themesInData_) || (themesInData_ && !hasProfile)
+            || (!restore.isEmpty() && (!allowsDataDirectoryChange() || !hasProfile
+                                       || adoptLegacyThemes_ || !pending.isEmpty() || !isRestoreDirectoryName(restore))))
+            return fail(QStringLiteral("存储配置中的主题位置或待恢复目录无效。"));
+        if (!restore.isEmpty())
+            pendingRestore_ = childPath(controlDirectory_, restore);
     }
 
     if (!allowsDataDirectoryChange()) {
@@ -327,6 +339,8 @@ bool AppPaths::resolve()
         return fail(QStringLiteral("找到了已登记的数据目录，但缺少原存储配置文件。"));
     if (!checkProfile(dataDirectory_, dataProfile(mode_), requireDataMarker))
         return fail(QStringLiteral("数据目录属于其他运行模式，或缺少存储标记。"));
+    if (themesInData_ && !isSafeStorageDirectory(themeDirectory()))
+        return fail(QStringLiteral("当前档案的用户主题目录缺失或不可访问。"));
     if (!checkExistingData(dataDirectory_))
         return fail(QStringLiteral("已有数据库、配置或图片目录缺失或无法读取。请恢复原数据后重试。"));
     return true;
@@ -347,8 +361,8 @@ bool AppPaths::prepareDataDirectory()
     if (fresh_ && !QDir(controlDirectory_).mkdir(QStringLiteral("data")))
         return fail(QStringLiteral("无法创建首次使用的数据目录。"));
 
-    auto lock = std::make_unique<QLockFile>(childPath(dataDirectory_, dataLockName));
-    if (!lock->tryLock(0))
+    auto lock = storageLock(dataDirectory_);
+    if (!lock)
         return fail(QStringLiteral("无法锁定数据目录。请检查目录权限或退出正在使用该目录的实例。"));
 
     if (!isWritableDirectory(dataDirectory_))
@@ -357,7 +371,7 @@ bool AppPaths::prepareDataDirectory()
                     || !checkProfile(dataDirectory_, dataProfile(mode_), registered_)))
         return fail(QStringLiteral("已有数据在启动期间变为不可用。"));
 
-    if (adoptLegacyThemes_ && !copyLegacyThemes())
+    if (adoptLegacyThemes_ && !themesInData_ && !copyLegacyThemes())
         return fail(QStringLiteral("无法复制旧版主题文件。请检查存储目录中的主题文件及写入权限。"));
     if (!present(QFileInfo(childPath(dataDirectory_, profileFileName)))
         && !writeFile(childPath(dataDirectory_, profileFileName), dataProfile(mode_)))
@@ -366,7 +380,7 @@ bool AppPaths::prepareDataDirectory()
     if (!present(QFileInfo(registrationPath))
         && !writeFile(registrationPath, modeName(mode_).toLatin1()))
         return fail(QStringLiteral("无法写入存储登记标记。"));
-    if (!registered_ && !saveBootstrap(dataDirectory_, pendingDirectory_))
+    if (!registered_ && !saveBootstrap(dataDirectory_, pendingDirectory_, themesInData_, pendingRestore_))
         return fail(QStringLiteral("无法登记数据目录，请检查存储配置文件及其目录的权限。"));
     if (fresh_ && !QDir(dataDirectory_).mkdir(QStringLiteral("images")))
         return fail(QStringLiteral("无法创建首次使用的图片目录。"));
@@ -375,7 +389,8 @@ bool AppPaths::prepareDataDirectory()
     return true;
 }
 
-bool AppPaths::saveBootstrap(const QString &dataDirectory, const QString &pendingDirectory)
+bool AppPaths::saveBootstrap(const QString &dataDirectory, const QString &pendingDirectory,
+                             bool themesInData, const QString &pendingRestore)
 {
     QVariantMap values{{profileKey, modeName(mode_)}};
     QStringList removed;
@@ -390,6 +405,14 @@ bool AppPaths::saveBootstrap(const QString &dataDirectory, const QString &pendin
         removed.append(pendingKey);
     else
         values.insert(pendingKey, pendingDirectory);
+    if (themesInData)
+        values.insert(themesInDataKey, true);
+    else
+        removed.append(themesInDataKey);
+    if (pendingRestore.isEmpty())
+        removed.append(restoreKey);
+    else
+        values.insert(restoreKey, QFileInfo(pendingRestore).fileName());
     return updateIni(bootstrapFilePath(), values, removed);
 }
 
@@ -413,28 +436,72 @@ QUrl AppPaths::currentDataDirectoryUrl() const
     return dataDirectory_.isEmpty() ? QUrl() : QUrl::fromLocalFile(dataDirectory_);
 }
 
+QString AppPaths::themeDirectory() const
+{
+    return themesInData_ ? snapshotThemesDirectory(dataDirectory_) : controlDirectory_;
+}
+
 QString AppPaths::customThemeFilePath() const
 {
-    return childPath(controlDirectory_, QStringLiteral("custom-theme.json"));
+    return childPath(themeDirectory(), QStringLiteral("custom-theme.json"));
 }
 
 bool AppPaths::copyLegacyThemes() const
 {
     const QFileInfo custom(childPath(executableDirectory_, QStringLiteral("custom-theme.json")));
-    if (present(custom) && !copyThemeIfNeeded(custom, customThemeFilePath()))
-        return false;
     const QDir source(childPath(executableDirectory_, QStringLiteral("themes")));
     const QFileInfo sourceInfo(source.path());
-    if (!present(sourceInfo))
-        return true;
-    if (!sourceInfo.isDir() || isLink(sourceInfo) || !sourceInfo.isReadable())
+    const QDir destination(childPath(themeDirectory(), QStringLiteral("themes")));
+    const QFileInfo destinationInfo(destination.path());
+    if ((present(sourceInfo) && (!isSafeStorageDirectory(source.path()) || !sourceInfo.isReadable()))
+        || (present(destinationInfo) && !isSafeStorageDirectory(destination.path())))
         return false;
-    const QDir destination(childPath(controlDirectory_, QStringLiteral("themes")));
-    if (isLink(QFileInfo(destination.path())) || !QDir().mkpath(destination.path()))
-        return false;
-    for (const QFileInfo &info : source.entryInfoList({QStringLiteral("*.json")}, directoryEntries)) {
-        if (!copyThemeIfNeeded(info, destination.filePath(info.fileName())))
+
+    QMap<QString, QByteArray> newFiles;
+    qint64 requiredBytes = 0;
+    const auto addTheme = [&](const QFileInfo &info, const QString &path) {
+        QFile input(info.filePath());
+        if (!info.isFile() || isLink(info) || !input.open(QIODevice::ReadOnly))
             return false;
+        const QByteArray contents = input.read(maxThemeBytes + 1);
+        if (input.error() != QFileDevice::NoError || contents.size() > maxThemeBytes)
+            return false;
+        const QFileInfo target(path);
+        if (!present(target)) {
+            newFiles.insert(path, contents);
+            requiredBytes += contents.size();
+            return true;
+        }
+        QFile existing(path);
+        return target.isFile() && !isLink(target) && existing.open(QIODevice::ReadOnly)
+            && existing.read(maxThemeBytes + 1) == contents && existing.error() == QFileDevice::NoError;
+    };
+    if (present(custom) && !addTheme(custom, customThemeFilePath()))
+        return false;
+    for (const auto &info : source.entryInfoList({QStringLiteral("*.json")}, directoryEntries)) {
+        if (!addTheme(info, destination.filePath(info.fileName())))
+            return false;
+    }
+    if (newFiles.isEmpty())
+        return true;
+    const QStorageInfo storage(themeDirectory());
+    if (!storage.isValid() || !storage.isReady() || storage.isReadOnly()
+        || storage.bytesAvailable() < requiredBytes + maxThemeBytes)
+        return false;
+
+    QStringList createdDirectories;
+    if (present(sourceInfo) && !present(destinationInfo)) {
+        if (!QDir().mkdir(destination.path()))
+            return false;
+        createdDirectories.append(destination.path());
+    }
+    QStringList copied;
+    for (auto it = newFiles.cbegin(); it != newFiles.cend(); ++it) {
+        if (!writeNewTheme(it.key(), it.value())) {
+            rollbackCopiedFiles(copied, createdDirectories);
+            return false;
+        }
+        copied.append(it.key());
     }
     return true;
 }
@@ -546,7 +613,7 @@ QVariantMap AppPaths::readImportedThemeFiles() const
     if (!dataLock_)
         return {{QStringLiteral("ok"), false},
                 {QStringLiteral("error"), QStringLiteral("软件存储尚未初始化。")}};
-    const QDir directory(childPath(controlDirectory_, QStringLiteral("themes")));
+    const QDir directory(childPath(themeDirectory(), QStringLiteral("themes")));
     const QFileInfo info(directory.path());
     if (present(info) && (!info.isDir() || isLink(info)))
         return {{QStringLiteral("ok"), false},
@@ -587,7 +654,7 @@ QVariantMap AppPaths::saveImportedThemeFile(const QString &id, const QString &js
     const QByteArray contents = document.toJson(QJsonDocument::Indented);
     if (contents.size() > maxThemeBytes)
         return failure(QStringLiteral("格式化后的主题文件超过 64 KB。"));
-    const QString directory = childPath(controlDirectory_, QStringLiteral("themes"));
+    const QString directory = childPath(themeDirectory(), QStringLiteral("themes"));
     if (isLink(QFileInfo(directory)) || !QDir().mkpath(directory))
         return failure(QStringLiteral("无法创建软件存储目录中的 themes 文件夹，请检查目录写入权限。"));
     const QString path = QDir(directory).filePath(id + QStringLiteral(".json"));
@@ -612,7 +679,7 @@ bool isMigrationDestination(const QString &source, const QString &destination)
 {
     const QFileInfo sourceInfo(source);
     const QFileInfo destinationInfo(destination);
-    if (!destinationInfo.isDir() || isLink(destinationInfo))
+    if (!isSafeStorageDirectory(destination))
         return false;
     const QString sourcePath = sourceInfo.canonicalFilePath();
     const QString destinationPath = destinationInfo.canonicalFilePath();
@@ -626,16 +693,16 @@ bool isMigrationDestination(const QString &source, const QString &destination)
 bool AppPaths::setDataDirectory(const QString &path)
 {
     const QString destination = absolutePath(path);
-    if (!allowsDataDirectoryChange() || !dataLock_ || destination.isEmpty())
+    if (!allowsDataDirectoryChange() || !dataLock_ || !pendingRestore_.isEmpty() || destination.isEmpty())
         return false;
 
     const bool keepCurrent = samePath(destination, dataDirectory_);
     if (!keepCurrent && (!isMigrationDestination(dataDirectory_, destination)
-        || !QDir(destination).entryList(directoryEntries).isEmpty() || !isWritableDirectory(destination)))
+        || !emptyTransferTarget(destination) || !isWritableDirectory(destination)))
         return false;
 
     const QString pending = keepCurrent ? QString() : destination;
-    if (!saveBootstrap(dataDirectory_, pending))
+    if (!saveBootstrap(dataDirectory_, pending, themesInData_))
         return false;
     pendingDirectory_ = pending;
     emit dataDirectoryChanged();
@@ -648,6 +715,8 @@ bool AppPaths::applyPendingDataDirectoryChange()
         return fail(QStringLiteral("尚未锁定原数据目录。"));
     if (pendingDirectory_.isEmpty())
         return true;
+    if (backupRunner_)
+        return fail(QStringLiteral("请退出程序并重新启动以应用迁移。"));
 
     const QString destination = absolutePath(pendingDirectory_);
     if (destination.isEmpty())
@@ -656,25 +725,162 @@ bool AppPaths::applyPendingDataDirectoryChange()
         return setDataDirectory(dataDirectory_) || fail(QStringLiteral("无法保存存储配置。"));
 
     const QDir target(destination);
-    if (!isMigrationDestination(dataDirectory_, destination) || !target.entryList(directoryEntries).isEmpty())
+    if (!isMigrationDestination(dataDirectory_, destination) || !emptyTransferTarget(destination))
         return fail(QStringLiteral("目标数据目录不可用或已经包含文件。"));
 
-    auto targetLock = std::make_unique<QLockFile>(target.filePath(dataLockName));
-    if (!targetLock->tryLock(0)
-        || QDir(destination).entryList(directoryEntries) != QStringList{dataLockName})
+    auto targetLock = storageLock(destination);
+    if (!targetLock || target.entryList(directoryEntries) != QStringList{dataLockName})
         return fail(QStringLiteral("无法锁定空的目标数据目录。"));
 
-    QStringList copiedFiles;
-    QStringList createdDirectories;
-    if (!copyDirectoryContents(QDir(dataDirectory_), target, copiedFiles, createdDirectories)
-        || !checkExistingData(destination) || !checkProfile(destination, dataProfile(mode_), true)
-        || !saveBootstrap(destination, {})) {
-        rollbackCopiedFiles(copiedFiles, createdDirectories);
-        return fail(QStringLiteral("无法完整复制数据或保存存储配置，仍使用原数据目录。"));
+    QTemporaryDir stage(target.filePath(QStringLiteral(".clipboardhistory-stage-XXXXXX")));
+    if (!stage.isValid())
+        return fail(QStringLiteral("无法在目标目录创建迁移副本。"));
+    const QString copyError = writeStorageSnapshot(dataDirectory_, themeDirectory(), stage.path(),
+                                                   SnapshotType::Migration);
+    if (!copyError.isEmpty())
+        return fail(copyError);
+    if (!writeFile(stage.filePath(profileFileName), dataProfile(mode_)))
+        return fail(QStringLiteral("无法写入迁移副本的存储标记。"));
+
+    QStringList published;
+    const auto rollback = [&] {
+        bool ok = true;
+        for (auto it = published.crbegin(); it != published.crend(); ++it)
+            ok = QDir().rename(target.filePath(*it), stage.filePath(*it)) && ok;
+        return ok;
+    };
+    for (const auto &name : QDir(stage.path()).entryList(directoryEntries)) {
+        if (!QDir().rename(stage.filePath(name), target.filePath(name))) {
+            return fail(rollback() ? QStringLiteral("无法发布迁移副本，仍使用原数据目录。")
+                                   : QStringLiteral("迁移失败，仍使用原数据目录，目标有残留文件。"));
+        }
+        published.append(name);
+    }
+    if (!saveBootstrap(destination, {}, true)) {
+        return fail(rollback() ? QStringLiteral("无法保存存储配置，仍使用原数据目录。")
+                               : QStringLiteral("无法保存存储配置，仍使用原目录，目标有残留文件。"));
     }
 
     dataDirectory_ = destination;
+    themesInData_ = true;
     pendingDirectory_.clear();
+    dataLock_ = std::move(targetLock);
+    emit dataDirectoryChanged();
+    return true;
+}
+
+void AppPaths::setBackupRunner(BackupRunner runner)
+{
+    backupRunner_ = std::move(runner);
+}
+
+QVariantMap AppPaths::createBackup(const QUrl &url)
+{
+    const QString parent = absolutePath(url.toLocalFile());
+    if (!dataLock_ || !allowsDataDirectoryChange() || !isSafeStorageDirectory(parent))
+        return transferResult(QStringLiteral("请选择可用的本地备份位置。"));
+    const auto parentCanonical = QFileInfo(parent).canonicalFilePath();
+    const auto dataCanonical = QFileInfo(dataDirectory_).canonicalFilePath();
+    const auto controlCanonical = QFileInfo(controlDirectory_).canonicalFilePath();
+    if (samePath(parentCanonical, dataCanonical) || isWithin(parentCanonical, dataCanonical)
+        || samePath(parentCanonical, controlCanonical) || isWithin(parentCanonical, controlCanonical))
+        return transferResult(QStringLiteral("请选择软件存储目录和当前数据目录以外的位置。"));
+
+    const QString data = dataDirectory_;
+    const QString themes = themeDirectory();
+    QVariantMap result;
+    if (!backupRunner_ || !backupRunner_([&] {
+        const QDir directory(parent);
+        QTemporaryDir stage(directory.filePath(QStringLiteral(".clipboardhistory-stage-XXXXXX")));
+        if (!stage.isValid()) {
+            result = transferResult(QStringLiteral("无法在所选位置创建备份目录。"));
+            return;
+        }
+
+        QString error = writeStorageSnapshot(data, themes, stage.path(), SnapshotType::Backup);
+        if (error.isEmpty())
+            error = sealStorageSnapshot(stage.path());
+        if (!error.isEmpty()) {
+            result = transferResult(error);
+            return;
+        }
+        const QString destination = directory.filePath(QStringLiteral("ClipboardHistory-%1-%2")
+            .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")),
+                 QUuid::createUuid().toString(QUuid::WithoutBraces).left(8)));
+        if (!QDir().rename(stage.path(), destination)) {
+            result = transferResult(QStringLiteral("无法发布备份目录。"));
+            return;
+        }
+        stage.setAutoRemove(false);
+        result = transferResult({}, destination);
+    })) {
+        return transferResult(QStringLiteral("历史服务尚未就绪，请稍后重试。"));
+    }
+    return result;
+}
+
+QVariantMap AppPaths::scheduleRestore(const QUrl &url)
+{
+    if (!dataLock_ || !allowsDataDirectoryChange())
+        return transferResult(QStringLiteral("存储服务尚未就绪。"));
+    if (!pendingDirectory_.isEmpty() || !pendingRestore_.isEmpty())
+        return transferResult(QStringLiteral("已有安排的迁移或恢复，请先取消或重启。"));
+    const QString backup = absolutePath(url.toLocalFile());
+    if (!isMigrationDestination(dataDirectory_, backup) || !isMigrationDestination(controlDirectory_, backup))
+        return transferResult(QStringLiteral("请选择独立于当前数据和软件存储位置的备份文件夹。"));
+
+    QTemporaryDir stage(childPath(controlDirectory_, QStringLiteral("restored-XXXXXX")));
+    if (!stage.isValid())
+        return transferResult(QStringLiteral("无法在软件存储目录创建恢复副本。"));
+    const QString error = prepareStorageRestore(backup, stage.path());
+    if (!error.isEmpty())
+        return transferResult(error);
+    if (!saveBootstrap(dataDirectory_, {}, themesInData_, stage.path()))
+        return transferResult(QStringLiteral("无法保存待恢复的存储配置。"));
+
+    stage.setAutoRemove(false);
+    pendingRestore_ = stage.path();
+    emit dataDirectoryChanged();
+    return transferResult({}, pendingRestore_);
+}
+
+bool AppPaths::cancelRestore()
+{
+    if (!dataLock_ || pendingRestore_.isEmpty() || !saveBootstrap(dataDirectory_, {}, themesInData_))
+        return false;
+    // A canceled copy remains available for inspection and cannot become active.
+    pendingRestore_.clear();
+    emit dataDirectoryChanged();
+    return true;
+}
+
+bool AppPaths::applyPendingRestore()
+{
+    if (!dataLock_)
+        return fail(QStringLiteral("尚未锁定当前数据目录。"));
+    if (pendingRestore_.isEmpty())
+        return true;
+    if (backupRunner_)
+        return fail(QStringLiteral("请退出程序并重新启动以应用恢复。"));
+
+    const QString candidate = pendingRestore_;
+    if (!isMigrationDestination(dataDirectory_, candidate) || !isRestoreDirectoryName(QFileInfo(candidate).fileName()))
+        return fail(QStringLiteral("待恢复档案目录无效，仍使用原档案。"));
+    auto targetLock = storageLock(candidate);
+    if (!targetLock)
+        return fail(QStringLiteral("无法锁定待恢复档案，仍使用原档案。"));
+    const QString error = verifyStorageSnapshot(candidate, true);
+    if (!error.isEmpty())
+        return fail(error);
+    const QString profile = childPath(candidate, profileFileName);
+    if (!checkProfile(candidate, dataProfile(mode_), false)
+        || (!present(QFileInfo(profile)) && !writeFile(profile, dataProfile(mode_)))
+        || !saveBootstrap(candidate, {}, true))
+        return fail(QStringLiteral("无法登记恢复档案，仍使用原档案。"));
+
+    dataDirectory_ = candidate;
+    pendingRestore_.clear();
+    themesInData_ = true;
     dataLock_ = std::move(targetLock);
     emit dataDirectoryChanged();
     return true;

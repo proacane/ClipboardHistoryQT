@@ -93,10 +93,12 @@ int main(int argc, char *argv[])
         reportStorageError(appPaths.errorString(), appPaths.bootstrapFilePath(), appPaths.currentDataDirectory());
         return EXIT_FAILURE;
     }
-    if (!appPaths.applyPendingDataDirectoryChange()) {
-        qWarning() << appPaths.errorString();
+    if (!appPaths.applyPendingRestore() || !appPaths.applyPendingDataDirectoryChange()) {
+        const QString message = QStringLiteral("%1\n可在偏好设置中取消或重新安排。")
+            .arg(appPaths.errorString());
+        qWarning() << message;
 #ifdef Q_OS_WIN
-        MessageBoxW(nullptr, L"数据目录迁移失败，本次仍使用原目录。请检查目标文件夹后在设置中重试。", L"剪切板历史", MB_OK | MB_ICONWARNING);
+        MessageBoxW(nullptr, message.toStdWString().c_str(), L"剪切板历史", MB_OK | MB_ICONWARNING);
 #endif
     }
 
@@ -110,6 +112,9 @@ int main(int argc, char *argv[])
     using DatabaseOpenMode = ClipboardHistory::Core::HistoryRepository::OpenMode;
     const auto openMode = appPaths.isNewDataDirectory() ? DatabaseOpenMode::CreateIfMissing : DatabaseOpenMode::Existing;
     ClipboardHistory::Core::HistoryTaskQueue historyQueue(appPaths.databaseFilePath(), appPaths.imagesDirectory(), openMode);
+    appPaths.setBackupRunner([&historyQueue](const std::function<void()> &operation) {
+        return historyQueue.runBackup(operation);
+    });
     ClipboardHistory::Core::ClipboardCapture clipboardCapture(QGuiApplication::clipboard(), &historyQueue);
     ClipboardHistory::Core::HistoryModel historyModel(&historyQueue, appPaths.imagesDirectory());
     historyModel.setMaximumEntries(appSettings.maximumEntries());
