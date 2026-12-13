@@ -240,6 +240,26 @@ body:has(.quick){background:radial-gradient(ellipse at 18% 10%,#415473,transpare
 .photo:not(.expanded) .payload small{display:none}
 .qbody:not(.grid) .photo .shot{width:min(100%,126px);height:70px}
 }
+
+.quick .qfilters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;gap:0}
+.quick .qfilters button{padding-inline:0;min-width:0}
+.qhead .qactions:empty,.qhead .qactions button:before,.quick [hidden]{display:none}
+.quick .qhead .qactions button{padding:5px 7px}
+.quick .qhead:has(#grid) kbd{display:none}
+.quick .qrow.flat .fold{visibility:hidden}
+.quick .qbody:not(.grid) .photo .shot{position:relative;width:100%;height:clamp(86px,14vh,124px);display:block;border-radius:6px}
+.quick .qbody:not(.grid) .photo .shot img{object-fit:cover;object-position:50% 46%}
+.quick .qbody:not(.grid) .photo .tall img{object-position:top}
+.quick .qbody:not(.grid) .photo .checker img,.quick .qbody:not(.grid) .photo .wide img{object-fit:contain}
+.quick .qbody:not(.grid) .photo .wide{height:auto;aspect-ratio:7.5}
+.quick .qbody:not(.grid) .photo .checker.shot{width:min(100%,112px);height:84px}
+.shot .spec{position:absolute;bottom:6px;left:6px;color:#fff;background:#0a101dcc;border-radius:4px;padding:2px 6px;font:11px/1.4 "Segoe UI",sans-serif;pointer-events:none}
+.shot.tall:after{content:"长图 ↓";background:#101724bf;bottom:6px;right:6px;left:auto;border-radius:4px;padding:2px 5px}
+.grid .spec,.checker .spec{display:none}
+.wide .spec{opacity:0}.wide:hover .spec,.pick:focus-visible .wide .spec{opacity:1}
+.qbody:not(.grid) .photo .pick{padding-block:8px}
+.qbody:not(.grid) .raw{font-weight:400}
+@media(max-width:540px){.quick .qhead{gap:6px;padding-inline:9px}.qbody:not(.grid) .photo .tall .spec{display:none}.qbar{padding-inline:4px}}
 </style>
 <body><main id="stage"></main>
 <nav class="proto-picker" aria-label="Prototype variants">
@@ -292,9 +312,37 @@ const quickView=(()=>{
  const body=d=>d.files?d.files.map(x=>folder+x).join('\n'):d.body||d.name
  const root=()=>$('.quick')
  let filter=0,selected=0,shown=[],query='',grid=false,expanded=null
- const layout=()=>'<section class="quick" aria-label="速选剪贴板"><div class="qhead">'+icon(6)+'<input type="search" aria-label="搜索" placeholder="搜索文本、图片或文件名"><kbd>Ctrl F</kbd><button id="qpause"></button></div><div class="qbar"><div class="qfilters"></div><div class="qactions"></div></div><div class="qbody"></div><div class="qfoot"><span role="status"></span><div class="qleft"><button id="peek">预览 <kbd>Space</kbd></button><button class="primary" id="copy"></button></div></div></section>'
- const pic=(d,cls)=>'<span class="'+cls+(d.pic===report&&cls==='shot'?' tall':'')+(d.alpha?' checker':'')+'"><img alt="'+d.name+'" src="'+d.pic+'"></span>'
+ const layout=()=>'<section class="quick" aria-label="速选剪贴板"><div class="qhead">'+icon(6)+'<input type="search" aria-label="搜索" placeholder="搜索文本、图片或文件名"><kbd>Ctrl F</kbd><div class="qactions"></div><button id="qpause"></button></div><div class="qbar"><div class="qfilters"></div></div><div class="qbody"></div><div class="qfoot"><span role="status"></span><div class="qleft"><button id="peek">预览 <kbd>Space</kbd></button><button class="primary" id="copy"></button></div></div></section>'
+ const pic=(d,cls)=>'<span class="'+cls+(d.pic===report&&cls==='shot'?' tall':'')+(d.alpha?' checker':'')+(d.pic===wide?' wide':'')+'"><img alt="'+d.name+'" src="'+d.pic+'">'+(cls==='shot'?'<span class="spec">'+d.meta+'</span>':'')+'</span>'
  const action=d=>d?.lost?'模拟复制路径':'模拟复制'
+ function measure(){
+  const el=root()
+  if(!el)return
+  const rows=Array.from(el.querySelectorAll('.qrow'),row=>{
+   const btn=row.querySelector('.pick'),d=list[+btn.dataset.pick]
+   const text=row.querySelector('.raw')
+   const image=row.querySelector('.shot img')
+   const larger=image&&(grid&&filter===3||image.clientWidth+1<image.closest('.payload').clientWidth||
+     !image.naturalWidth||Math.abs(image.clientWidth*image.naturalHeight/image.naturalWidth-image.clientHeight)>1)
+   const more=row.classList.contains('expanded')||larger||!!d.files||
+     (text&&(text.scrollWidth>text.clientWidth||body(d).includes('\n')))
+   return {row,btn,more}
+  })
+  for(const {row,btn,more} of rows){
+   row.classList.toggle('flat',!more)
+   if(more){
+    btn.setAttribute('aria-expanded',row.classList.contains('expanded'))
+    btn.title=row.classList.contains('expanded')?'收起':'展开'
+   }else{
+    btn.removeAttribute('aria-expanded')
+    btn.removeAttribute('title')
+   }
+   if(row.classList.contains('chosen'))el.querySelector('#peek').hidden=!more
+  }
+  if(!rows.length)el.querySelector('#peek').hidden=true
+ }
+ window.addEventListener('resize',measure)
+ document.fonts.ready.then(measure)
  function paint(reset=false){
   if(!root())return
   const place=$('.qbody'),gallery=filter===3&&grid
@@ -316,7 +364,7 @@ const quickView=(()=>{
    const glyph='<span class="qicon '+(d.lost?'missing':d.type===4?'file':d.type===2?'link':'')+'">'+(d.lost?'!':icon(d.type))+'</span>'
    const content=d.files?d.files.join('、'):body(d)
    const warn=d.lost||d.type===4&&d.tag==='图片文件'&&!d.pic
-   const caption=d.pic?(d.body||d.meta):warn||d.files?d.meta:''
+   const caption=d.pic?(d.body||(open||gallery?d.meta:'')):warn||d.files?d.meta:''
    const summary=d.pic?pic(d,open?'fullshot':'shot'):'<span class="raw">'+content+'</span>'
    const fileList=d.files&&open?'<ul>'+d.files.map((name,j)=>'<li class="'+(d.lost?.includes(j)?'warn':'')+'">'+(d.lost?.includes(j)?'失效 · ':'')+'<span>'+folder+'</span>'+name+'</li>').join('')+'</ul>':''
    const details='<span class="payload">'+(fileList?'':summary)+(caption?'<small class="'+(warn?'warn':'')+'">'+caption+'</small>':'')+'</span>'
@@ -332,9 +380,26 @@ const quickView=(()=>{
   $('#peek').innerHTML=(expanded===selected?'收起':'展开')+' <kbd>Space</kbd>'
   $('#copy').textContent=action(list[selected])
   $('#copy').disabled=$('#peek').disabled=!shown.length
+  measure()
  }
  function preview(){
   if(!list[selected])return
+  const target=root().querySelector('.pick[data-pick="'+selected+'"]')
+  if(target.parentElement.classList.contains('flat')){
+   if(expanded!==null){
+    const y=target.getBoundingClientRect().top
+    expanded=null
+    paint()
+    $('.qbody').scrollTop+=$('.chosen .pick').getBoundingClientRect().top-y
+    $('.chosen .pick').focus({preventScroll:true})
+   }else{
+    $('.chosen')?.classList.remove('chosen')
+    target.parentElement.classList.add('chosen')
+    $('#peek').hidden=true
+    $('#copy').textContent=action(list[selected])
+   }
+   return
+  }
    const place=$('.qbody'),before=$('.pick[data-pick="'+selected+'"]').getBoundingClientRect().top
    expanded=expanded===selected?null:selected
    paint()
@@ -355,6 +420,13 @@ const quickView=(()=>{
  }
  function init(){
   const el=root();if(!el)return
+  let frame
+  el.addEventListener('load',event=>{
+   if(event.target.tagName==='IMG'){
+    cancelAnimationFrame(frame)
+    frame=requestAnimationFrame(measure)
+   }
+  },true)
   const input=el.querySelector('input')
   input.value=query;paint(true)
   input.oninput=()=>{query=input.value;paint(true)}
