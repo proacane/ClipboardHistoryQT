@@ -36,6 +36,11 @@ qt_add_qml_module(ClipboardHistory
     VERSION 1.0
     QML_FILES
         src/ui/Main.qml
+        src/ui/SettingsActionButton.qml
+        src/ui/ThemeCheckBox.qml
+        src/ui/SettingsSection.qml
+        src/ui/VectorIcon.qml
+        src/ui/PrivacyControls.qml
         src/ui/HistoryImagePreview.qml
         src/ui/ThemePalette.js
 )

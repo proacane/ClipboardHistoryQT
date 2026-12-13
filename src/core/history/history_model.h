@@ -57,7 +57,7 @@ public:
     int retentionHours() const { return m_retentionHours; }
     void setRetentionHours(int hours);
     Q_INVOKABLE void refresh();
-    Q_INVOKABLE void copyItem(int row);
+    Q_INVOKABLE void copyItem(int row, bool plainText = false);
     Q_INVOKABLE void loadEntry(qint64 id);
     Q_INVOKABLE void setFilter(const QString &search, const QString &kind);
     Q_INVOKABLE void setFavorite(int row, bool favorite);
@@ -109,7 +109,8 @@ private:
     QPointer<HistoryTaskQueue> m_queue;
     QString m_imagesDirectory;
     QVector<HistoryPreview> m_entries;
-    QQueue<qint64> m_pendingCopyIds;
+    struct PendingCopy { qint64 id; bool plainText; };
+    QQueue<PendingCopy> m_pendingCopyIds;
     QSet<qint64> m_missingSourceIds;
     QHash<qint64, QStringList> m_sourcePaths;
     QSet<qint64> m_pendingSourceChecks;

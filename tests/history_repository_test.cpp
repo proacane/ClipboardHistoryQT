@@ -60,6 +60,10 @@ int main(int argc, char **argv)
         CHECK(repository.insert({QStringLiteral("favorite"), QStringLiteral("abc \\ é 🙂"), {}, 10}, old));
         CHECK(repository.setFavorite(tied, true));
         CHECK(repository.setNote(tied, QStringLiteral("not searchable")));
+        const auto byNote = repository.previewPage(0, 10, QStringLiteral("is:favorite type:path note:SEARCH"));
+        CHECK(byNote.status && byNote.entries.size() == 1 && byNote.entries.first().id == tied);
+        CHECK(repository.previewPage(0, 10, QStringLiteral("type:image")).entries.isEmpty());
+        CHECK(repository.previewPage(0, 10, QStringLiteral("literal:type:path")).entries.isEmpty());
         const auto deep = repository.previewPage(1, 2, {}, {}, true);
         CHECK(deep.status && deep.totalCount == 3 && deep.entries.size() == 2);
         CHECK(deep.entries[0].id == newest && deep.entries[1].id == old);

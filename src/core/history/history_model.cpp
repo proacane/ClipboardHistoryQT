@@ -225,7 +225,7 @@ bool HistoryModel::importLegacyDatabase(const QString &databaseFilePath)
     return true;
 }
 
-void HistoryModel::copyItem(int row)
+void HistoryModel::copyItem(int row, bool plainText)
 {
     if (row < 0 || row >= m_entries.size() || !m_queue) {
         emit copyFailed();
@@ -236,7 +236,7 @@ void HistoryModel::copyItem(int row)
         emit copyFailed();
         return;
     }
-    m_pendingCopyIds.enqueue(entryId);
+    m_pendingCopyIds.enqueue({entryId, plainText});
 }
 
 void HistoryModel::updateSourceState(qint64 entryId, bool missing, const QStringList &paths)
@@ -354,9 +354,14 @@ void HistoryModel::onPageReady(const HistoryPreviewPage &page)
 
 void HistoryModel::onCopyReady(const HistoryCopyResult &result)
 {
-    const qint64 entryId = m_pendingCopyIds.isEmpty() ? 0 : m_pendingCopyIds.dequeue();
+    const auto pending = m_pendingCopyIds.isEmpty() ? PendingCopy{} : m_pendingCopyIds.dequeue();
+    const qint64 entryId = pending.id;
     if (!result.status) {
         emit copyFailed();
+    } else if (pending.plainText && result.kind == QStringLiteral("image")) {
+        emit copyFailed();
+    } else if (pending.plainText) {
+        emit copyContentReady(QStringLiteral("text"), result.content);
     } else if (result.kind == QStringLiteral("path")) {
         const QStringList paths = result.content.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
         if (result.sourceMissing) {

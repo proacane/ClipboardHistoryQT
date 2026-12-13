@@ -68,6 +68,14 @@ int main(int argc, char **argv)
     CHECK(scratch.isValid());
 
     QQmlEngine engine;
+    // Compile the complete tree without instantiating the window or starting capture.
+    const auto mainUrl = QUrl::fromLocalFile(QStringLiteral(HISTORY_PREVIEW_QML))
+                             .resolved(QUrl(QStringLiteral("Main.qml")));
+    QQmlComponent mainPage(&engine, mainUrl);
+    if (!mainPage.isReady()) {
+        qCritical().noquote() << mainPage.errorString();
+        return 1;
+    }
     engine.addImageProvider(QStringLiteral("history-thumbnail"),
                             new ClipboardHistory::HistoryThumbnailProvider(scratch.path()));
     QQmlComponent preview(&engine, QUrl::fromLocalFile(QStringLiteral(HISTORY_PREVIEW_QML)));

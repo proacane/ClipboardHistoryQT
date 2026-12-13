@@ -178,6 +178,9 @@ int main(int argc, char **argv)
     if (!AppSettings::useSafeRestoreDefaults(directory.filePath(QStringLiteral("quota.ini")))) return 1;
     AppSettings quotaRestored(directory.filePath(QStringLiteral("quota.ini")));
     if (quotaRestored.property("maximumStorageMiB").toInt() != 0) return 1;
+    quotaRestored.setExcludedApps(QStringLiteral("  Vault.exe;Other.exe  "));
+    AppSettings privacy(directory.filePath(QStringLiteral("quota.ini")));
+    if (privacy.excludedApps() != QStringLiteral("Vault.exe;Other.exe")) return 1;
     return migrateAndReopen(directory.filePath(QStringLiteral("old.ini")))
         && validateValues(directory.filePath(QStringLiteral("invalid.ini")))
         && rejectsBadVersions(directory) ? 0 : 1;

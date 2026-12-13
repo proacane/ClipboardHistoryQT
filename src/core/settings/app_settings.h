@@ -20,6 +20,7 @@ class AppSettings final : public QObject
     Q_PROPERTY(bool autoHideOnBlur READ autoHideOnBlur WRITE setAutoHideOnBlur NOTIFY autoHideOnBlurChanged)
     Q_PROPERTY(QString closeAction READ closeAction WRITE setCloseAction NOTIFY closeActionChanged)
     Q_PROPERTY(bool startWithWindows READ startWithWindows WRITE setStartWithWindows NOTIFY startWithWindowsChanged)
+    Q_PROPERTY(QString excludedApps READ excludedApps WRITE setExcludedApps NOTIFY excludedAppsChanged)
     Q_PROPERTY(QString globalHotkey READ globalHotkey WRITE setGlobalHotkey NOTIFY globalHotkeyChanged)
     Q_PROPERTY(bool autoPasteIntoPreviousWindow READ autoPasteIntoPreviousWindow WRITE setAutoPasteIntoPreviousWindow NOTIFY autoPasteIntoPreviousWindowChanged)
     Q_PROPERTY(bool doubleClickToPaste READ doubleClickToPaste WRITE setDoubleClickToPaste NOTIFY doubleClickToPasteChanged)
@@ -45,6 +46,8 @@ public:
     bool autoHideOnBlur() const { return values_[AutoHideOnBlur].toBool(); }
     QString closeAction() const { return values_[CloseAction].toString(); }
     bool startWithWindows() const { return values_[StartWithWindows].toBool(); }
+    QString excludedApps() const { return values_[ExcludedApps].toString(); }
+    void setExcludedApps(const QString &value);
     QString globalHotkey() const { return values_[GlobalHotkey].toString(); }
     bool autoPasteIntoPreviousWindow() const { return values_[AutoPasteIntoPreviousWindow].toBool(); }
     bool doubleClickToPaste() const { return values_[DoubleClickToPaste].toBool(); }
@@ -83,6 +86,7 @@ signals:
     void autoHideOnBlurChanged();
     void closeActionChanged();
     void startWithWindowsChanged();
+    void excludedAppsChanged();
     void globalHotkeyChanged();
     void autoPasteIntoPreviousWindowChanged();
     void doubleClickToPasteChanged();
@@ -93,7 +97,7 @@ signals:
 private:
     enum Field { ThemeMode, SelectedImportedThemeId, ImportedThemesJson, CustomThemeJson,
                  WindowSizeWidth, WindowSizeHeight, ResolutionLocked, AlwaysOnTop, AutoHideOnBlur, CloseAction,
-                 StartWithWindows, GlobalHotkey, AutoPasteIntoPreviousWindow, DoubleClickToPaste, MaximumEntries, RetentionHours, MaximumStorageMiB, FieldCount };
+                 StartWithWindows, GlobalHotkey, AutoPasteIntoPreviousWindow, DoubleClickToPaste, MaximumEntries, RetentionHours, MaximumStorageMiB, ExcludedApps, FieldCount };
     struct Setting { const char *category; const char *name; QVariant defaultValue; };
     static const std::array<Setting, FieldCount> definitions_;
     static QVariant validate(Field field, const QVariant &value);

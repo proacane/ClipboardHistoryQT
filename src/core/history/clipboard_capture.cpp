@@ -1,6 +1,10 @@
 #include "clipboard_capture.h"
 
 #include <QClipboard>
+#include <QFileInfo>
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
 #include <QDir>
 #include <QMimeData>
 #include <QStringList>
@@ -59,6 +63,8 @@ ClipboardCapture::ClipboardCapture(QClipboard *clipboard, HistoryTaskQueue *queu
       m_clipboard(clipboard),
       m_queue(queue)
 {
+    m_resumeTimer.setSingleShot(true);
+    connect(&m_resumeTimer, &QTimer::timeout, this, [this] { setPaused(false); });
     Q_ASSERT(m_clipboard);
     Q_ASSERT(m_queue);
 
@@ -154,10 +160,18 @@ void ClipboardCapture::onRecordCompleted(const HistoryRecordResult &result)
 
 void ClipboardCapture::setPaused(bool paused)
 {
+    m_resumeTimer.stop();
     if (m_paused == paused)
         return;
     m_paused = paused;
     emit pausedChanged();
+}
+
+void ClipboardCapture::pauseFor(int minutes)
+{
+    if (minutes < 1 || minutes > 1440) return;
+    setPaused(true);
+    m_resumeTimer.start(minutes * 60000);
 }
 
 void ClipboardCapture::togglePaused()
@@ -171,6 +185,23 @@ void ClipboardCapture::captureCurrentClipboard()
     if (!m_queueReady || m_paused || m_clipboard->ownsClipboard())
         return;
 
+#ifdef Q_OS_WIN
+    if (!m_excludedApps.trimmed().isEmpty()) {
+        DWORD pid = 0;
+        const HWND owner = GetClipboardOwner();
+        if (!owner || !GetWindowThreadProcessId(owner, &pid) || !pid) return;
+        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!process) return;
+        wchar_t path[32768];
+        DWORD length = 32768;
+        const bool identified = QueryFullProcessImageNameW(process, 0, path, &length);
+        CloseHandle(process);
+        if (!identified || owner != GetClipboardOwner()) return;
+        const auto exe = QFileInfo(QString::fromWCharArray(path, length)).fileName();
+        for (const auto &name : m_excludedApps.split(';', Qt::SkipEmptyParts))
+            if (name.trimmed().compare(exe, Qt::CaseInsensitive) == 0) return;
+    }
+#endif
     const QMimeData *mimeData = m_clipboard->mimeData(QClipboard::Clipboard);
     if (!mimeData)
         return;

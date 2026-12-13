@@ -117,6 +117,10 @@ int main(int argc, char *argv[])
     });
     ClipboardHistory::Core::ClipboardCapture clipboardCapture(QGuiApplication::clipboard(), &historyQueue);
     ClipboardHistory::Core::HistoryModel historyModel(&historyQueue, appPaths.imagesDirectory());
+    clipboardCapture.setExcludedApps(appSettings.excludedApps());
+    QObject::connect(&appSettings, &AppSettings::excludedAppsChanged, &clipboardCapture, [&] {
+        clipboardCapture.setExcludedApps(appSettings.excludedApps());
+    });
     historyQueue.setMaximumStorageMiB(appSettings.maximumStorageMiB());
     QObject::connect(&appSettings, &AppSettings::maximumStorageMiBChanged, &historyQueue, [&] {
         historyQueue.setMaximumStorageMiB(appSettings.maximumStorageMiB());

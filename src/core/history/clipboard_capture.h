@@ -3,6 +3,7 @@
 #include "history_task_queue.h"
 
 #include <QObject>
+#include <QTimer>
 #include <QString>
 
 class QClipboard;
@@ -29,6 +30,8 @@ public:
     bool paused() const { return m_paused; }
     Q_INVOKABLE void setPaused(bool paused);
     Q_INVOKABLE void togglePaused();
+    Q_INVOKABLE void pauseFor(int minutes);
+    void setExcludedApps(const QString &names) { m_excludedApps = names; }
 
     static Snapshot snapshot(const QMimeData &mimeData);
     static constexpr qsizetype maxSnapshotBytes() { return 64 * 1024 * 1024; }
@@ -51,6 +54,8 @@ private:
     QClipboard *m_clipboard = nullptr;
     HistoryTaskQueue *m_queue = nullptr;
     bool m_queueReady = false;
+    QTimer m_resumeTimer;
+    QString m_excludedApps;
     bool m_paused = false;
 };
 

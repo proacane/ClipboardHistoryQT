@@ -624,7 +624,7 @@ bool HistoryRepository::readTotalCount(qint64 &count)
 }
 
 HistoryPreviewPage HistoryRepository::previewPage(qint64 offset, qint64 limit,
-                                                   const QString &search, const QString &kind,
+                                                   const QString &input, const QString &kind,
                                                    bool includeTotalCount,
                                                    std::optional<HistoryPageCursor> after)
 {
@@ -660,6 +660,27 @@ HistoryPreviewPage HistoryRepository::previewPage(qint64 offset, qint64 limit,
     else if (!kind.isEmpty())
         predicates.append(QStringLiteral("kind = :kind"));
 
+    QString search = input;
+    for (int filters = 0; filters < 2; ++filters) {
+        const QString token = search.section(' ', 0, 0).toLower();
+        if (token == QStringLiteral("is:favorite"))
+            predicates.append(QStringLiteral("favorite = 1"));
+        else if (token == QStringLiteral("type:image") || token == QStringLiteral("type:text")
+                 || token == QStringLiteral("type:path") || token == QStringLiteral("type:link"))
+            predicates.append(QStringLiteral("kind = '%1'").arg(token.mid(5)));
+        else
+            break;
+        search = search.mid(token.size()).trimmed();
+    }
+    QString noteTerm;
+    if (search.startsWith(QStringLiteral("note:"), Qt::CaseInsensitive)) {
+        noteTerm = search.mid(5).trimmed();
+        search.clear();
+        predicates.append(noteTerm.isEmpty() ? QStringLiteral("length(note)>0")
+                                           : QStringLiteral("instr(lower(note), lower(:note)) > 0"));
+    } else if (search.startsWith(QStringLiteral("literal:"))) {
+        search.remove(0, 8);
+    }
     const auto invariant = caseInvariantLiteral(search);
     if (!invariant.isEmpty())
         predicates.append(QStringLiteral("instr(content, :invariant) > 0"));
@@ -682,6 +703,7 @@ HistoryPreviewPage HistoryRepository::previewPage(qint64 offset, qint64 limit,
     }
     if (!kind.isEmpty())
         query.bindValue(QStringLiteral(":kind"), kind);
+    if (!noteTerm.isEmpty()) query.bindValue(QStringLiteral(":note"), noteTerm);
     if (!invariant.isEmpty())
         query.bindValue(QStringLiteral(":invariant"), invariant.toString());
     if (invariant.size() != search.size())

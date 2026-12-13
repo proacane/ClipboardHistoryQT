@@ -89,6 +89,7 @@ const std::array<AppSettings::Setting, AppSettings::FieldCount> AppSettings::def
     {"Retention", "maximumEntries", 0},
     {"Retention", "retentionHours", 0},
     {"Retention", "maximumStorageMiB", 0},
+    {"Privacy", "excludedApps", QStringLiteral("")},
 }};
 
 AppSettings::AppSettings(const QString &filePath, bool createIfMissing)
@@ -215,6 +216,8 @@ QVariant AppSettings::validate(Field field, const QVariant &value)
         if (text == QStringLiteral("ask") || text == QStringLiteral("tray") || text == QStringLiteral("exit"))
             return text;
         return {};
+    case ExcludedApps:
+        return text.size() <= 4096 ? QVariant(text.trimmed()) : QVariant();
     case GlobalHotkey: {
         QKeyCombination combination;
         return parseGlobalHotkey(text, &combination) ? QVariant(text.trimmed()) : QVariant();
@@ -314,6 +317,11 @@ void AppSettings::setStartWithWindows(bool value)
 {
     if (write(StartWithWindows, value))
         emit startWithWindowsChanged();
+}
+
+void AppSettings::setExcludedApps(const QString &value)
+{
+    if (write(ExcludedApps, value)) emit excludedAppsChanged();
 }
 
 void AppSettings::setGlobalHotkey(const QString &value)
