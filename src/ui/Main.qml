@@ -751,6 +751,12 @@ ApplicationWindow {
         function onSettingsRequested() {
             window.openSettings()
         }
+        function onPinToggleRequested() {
+            const onTop = !window.alwaysOnTop
+            appSettings.alwaysOnTop = onTop
+            if (window.alwaysOnTop === onTop)
+                window.showStatusMessage(onTop ? "窗口已置顶。" : "已取消窗口置顶。")
+        }
         function onLastErrorChanged() {
             if (windowsPlatform.lastError.length > 0)
                 window.showStatusMessage(windowsPlatform.lastError)
@@ -1007,7 +1013,8 @@ ApplicationWindow {
         x: contentArea.x
         y: contentArea.y
         width: contentArea.width
-        height: 46
+        visible: window.settingsPageVisible
+        height: visible ? 46 : 0
         color: window.sidebarSurface
         Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: window.line }
 
@@ -1247,6 +1254,13 @@ ApplicationWindow {
         height: contentArea.height - headerBar.height
         spacing: 0
         visible: !window.settingsPageVisible
+
+        MouseArea {
+            Layout.fillWidth: true
+            Layout.preferredHeight: window.quickLayout ? 8 : 12
+            Accessible.name: "拖动窗口"
+            onPressed: window.startSystemMove()
+        }
 
         Rectangle {
             visible: clipboardCapture.paused
@@ -1958,29 +1972,6 @@ ApplicationWindow {
                                 Accessible.role: Accessible.AlertMessage
                             }
                         }
-                        ToolButton {
-                            id: expandToggleButton
-                            anchors.centerIn: parent
-                            visible: !window.quickLayout && (expanded || canExpand)
-                            Accessible.name: expanded ? "收起完整内容" : "展开完整内容"
-                            implicitWidth: 64
-                            implicitHeight: 24
-                            contentItem: Text {
-                                text: expanded ? "收起" : "展开"
-                                color: expandToggleButton.hovered ? window.accent : window.textMuted
-                                font.pixelSize: 11
-                                font.weight: Font.Medium
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                wrapMode: Text.NoWrap
-                            }
-                            background: Rectangle {
-                                radius: 6
-                                color: expandToggleButton.hovered ? window.tagSurface : "transparent"
-                                border.color: expandToggleButton.activeFocus ? window.accent : "transparent"
-                            }
-                            onClicked: window.toggleEntry(entryId, kind)
-                        }
                         RowLayout {
                             parent: entryCard.compactRow ? entryCard : footerArea
                             anchors.right: parent.right
@@ -2100,7 +2091,7 @@ ApplicationWindow {
                             }
                             ToolButton {
                                 id: inlineExpandButton
-                                visible: window.quickLayout && (expanded || canExpand)
+                                visible: expanded || canExpand
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 ToolTip.visible: hovered

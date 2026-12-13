@@ -56,6 +56,7 @@ signals:
     void trayAvailableChanged();
     void capturePausedChanged();
     void pauseToggleRequested();
+    void pinToggleRequested();
     void settingsRequested();
     void quitRequested();
     void hotkeyRegistrationFailed(const QString &error);

@@ -34,6 +34,7 @@ constexpr UINT trayShowCommand = 101;
 constexpr UINT trayPauseCommand = 102;
 constexpr UINT trayQuitCommand = 103;
 constexpr UINT traySettingsCommand = 104;
+constexpr UINT trayPinCommand = 105;
 constexpr UINT hotkeyIdFirst = 0xC101;
 constexpr UINT hotkeyIdSecond = 0xC102;
 constexpr wchar_t trayWindowClassName[] = L"ClipboardHistory.TrayWindow";
@@ -576,6 +577,9 @@ void WindowsPlatformController::processTrayMessage(quintptr message, quintptr da
             AppendMenuW(menu, MF_STRING, trayShowCommand, L"显示窗口");
             AppendMenuW(menu, MF_STRING, trayPauseCommand,
                         m_capturePaused ? L"恢复监听" : L"暂停监听");
+            const bool pinned = m_window && (m_window->flags() & Qt::WindowStaysOnTopHint);
+            AppendMenuW(menu, MF_STRING, trayPinCommand,
+                        pinned ? L"取消窗口置顶" : L"窗口置顶");
             AppendMenuW(menu, MF_STRING, traySettingsCommand, L"偏好设置");
             AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
             AppendMenuW(menu, MF_STRING, trayQuitCommand, L"退出");
@@ -594,6 +598,7 @@ void WindowsPlatformController::processTrayMessage(quintptr message, quintptr da
         switch (static_cast<UINT>(data)) {
         case trayShowCommand: showWindow(); break;
         case trayPauseCommand: emit pauseToggleRequested(); break;
+        case trayPinCommand: emit pinToggleRequested(); break;
         case traySettingsCommand:
             showWindow();
             emit settingsRequested();
