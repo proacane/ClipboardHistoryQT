@@ -44,3 +44,11 @@
 - GitHub Windows CI 已在 c12ca72 通过。容量阶段在本机 MinGW Release 通过 10/10 项测试。
 - 增加历史容量软上限、收藏保护、缩略图双层缓存和手动清理。普通文件名的 PNG 不参与容量淘汰。测试覆盖小图缓存、超限跳过、损坏重建和共享图片保留。
 - 上限默认关闭。大幅调低上限时逐条压缩数据库可能较慢，尚未对大库清理和真实界面做验收。
+
+## 2026-12-13 隐私、搜索、组件与设计预览
+
+- 新增定时暂停、按 Windows 剪贴板所有者过滤、备注和组合搜索、Ctrl+Enter 文本复制。空格预览沿用原实现。快捷键仍服从自动粘贴设置。
+- 拆出 VectorIcon、SettingsSection、SettingsActionButton、ThemeCheckBox、PrivacyControls。Release 10/10 通过，离屏测试新增 Main.qml 加载检查，不实例化真实主窗口。
+- [三套交互原型](UI-preview.html) 可直接在浏览器打开，数字键 1–3 切换，R 重播，Esc 离开搜索。内容为模拟数据。Edge 1080 和 375 像素宽度下测试了切换、输入搜索、方向键、收藏。待选定布局后再用于正式界面。
+- 未验收真实应用来源识别、跨进程粘贴、休眠恢复后的计时、安装升级及长期稳定性。长期数据使用前请保留原目录备份。
+- Debug 10/10 通过，代码提交 b09a288 的 [Windows CI](https://github.com/proacane/ClipboardHistoryQT/actions/runs/49056967564) 已通过。

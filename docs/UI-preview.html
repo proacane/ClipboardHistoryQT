@@ -1,0 +1,221 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>剪贴板历史 · 交互原型</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 15%,#efe1ff,transparent 50%),linear-gradient(140deg,#bad6f0,#e1edfc 51%,#b3e2db);color:#202531;font:14px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif}#stage{min-height:100svh;display:grid;place-items:center;padding:26px 12px 100px}button,input{font:inherit;color:inherit;border:none;background:none}button{cursor:pointer}button:active{transform:scale(.97)}button:focus-visible,input:focus-visible{outline:2px solid #3884fa}svg{width:18px;height:18px;vertical-align:middle;flex:none}article{--muted:#677280;--blue:#126ad7;--line:#16294317;--selected:#e5f0ff;background:#f9fbffed;width:min(536px,94vw);border-radius:22px;overflow:hidden;box-shadow:0 28px 74px #29355d36,0 1px 3px #28397530,inset 0 0 0 1px #ffffffcc;animation:open .17s ease-out}header,footer,.tools,.search,.row,.tabs{display:flex;align-items:center;gap:10px}header{padding:21px 22px 14px;font-size:21px;letter-spacing:-.02em;font-weight:650}header>svg{color:var(--blue);width:23px;height:23px}small,time,footer,.hint{font-size:12px;color:var(--muted);font-weight:400}header small{margin-left:auto;letter-spacing:0}header small:before{content:"";display:inline-block;width:7px;height:7px;background:#28b882;border-radius:50%;margin-right:6px}header small.off:before{background:#e7a025}.search{margin:0 18px;padding:0 12px;border-radius:11px;background:#77859a14;color:var(--muted)}input{flex:1;min-width:0;height:42px;color:inherit}input:focus-visible{outline:none}.search:focus-within{box-shadow:0 0 0 2px #448cff80}kbd{border-radius:5px;border:1px solid var(--line);padding:1px 6px;font:12px "Segoe UI",sans-serif;color:var(--muted)}.tabs{margin:12px 18px;gap:3px;overflow:auto}.tabs button{flex:none;padding:5px 11px;font-size:13px;color:var(--muted);border-radius:9px}.tabs .on{background:var(--blue);color:white}.panes{display:flex;min-width:0}.list{flex:1;min-width:0;padding:0 12px 10px;max-height:54vh;overflow:auto;scrollbar-width:thin}.row{padding:6px 9px;border-radius:12px;gap:8px}.row:hover{background:#859abb16}.row.active{background:var(--selected)}.choose{display:flex;align-items:center;gap:12px;text-align:left;min-width:0;flex:1;padding:4px}.text{min-width:0}.text strong,.text small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.text strong{font-weight:550}.glyph{width:35px;height:35px;display:grid;place-items:center;border-radius:10px;color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,transparent);flex:none}.star{padding:5px;color:var(--muted)}.star.saved{color:#dc8b00}.star.saved svg{fill:currentColor}.detail{margin:1px 12px 6px 60px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.art{height:116px;border-radius:10px;background:radial-gradient(circle at 68% 28%,#fff4ca 0 6%,transparent 6.5%),linear-gradient(155deg,transparent 62%,#244974 62%),linear-gradient(205deg,transparent 57%,#416695 57%),linear-gradient(165deg,transparent 52%,#889cc0 52%),linear-gradient(#9eaadd,#ffc7a5 65%)}.glyph.art{height:35px}footer{padding:11px 20px;border-top:1px solid var(--line);justify-content:space-between}.action{background:var(--blue);padding:6px 14px;border-radius:8px;color:white}aside{display:none}.split{width:min(852px,94vw);border-radius:11px;background:#fbfcfd}.split .list{flex:0 0 46%;border-right:1px solid var(--line)}.split aside{display:block;width:54%;padding:18px 24px;overflow-wrap:anywhere}.split .detail{margin:12px 0;color:inherit}.split .art:not(.glyph){height:195px}.split .tabs .on{border-bottom:3px solid var(--blue);color:var(--blue);background:none;border-radius:0}.split .row{border-radius:6px}.dense{width:min(618px,94vw);background:#1c202a;color:#f4f6ff;--muted:#a9b4c8;--line:#ffffff24;--selected:#344465;--blue:#406cdb;border-radius:14px}.dense header{display:none}.dense .search{background:none;margin:0;padding:9px 20px;border-bottom:1px solid var(--line);font-size:18px;color:white}.dense .row{padding:2px 7px;border-radius:6px}.dense .glyph{width:23px;height:23px;background:none}.dense .text small{display:none}.dense .tabs{margin:8px 13px}.dense .list{max-height:66vh}.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+@keyframes open{from{opacity:.4;transform:translateY(5px)}}@media(prefers-reduced-motion:reduce){article{animation:none}button:active{transform:none}}@media(max-width:620px){.split .panes{display:block}.split aside{width:100%;border-top:1px solid var(--line)}.split .list{max-height:32vh}.row time,.search kbd{display:none}.tabs button{padding:5px 8px}.list{padding:0 6px}.detail{margin-left:15px}footer{padding:10px}.row{gap:3px}}
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+
+.proto-picker-item {
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+
+.proto-picker-item{white-space:nowrap}
+.soft .active .text small{white-space:normal;overflow-wrap:anywhere}
+</style>
+<body><main id="stage"></main>
+<nav class="proto-picker" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">轻盈</button>
+  <button class="proto-picker-item">分栏</button>
+  <button class="proto-picker-item">速选</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+
+<script>
+const paths=['M9 5H5v16h14V5h-4M9 3h6v4H9zM9 12h6M9 16h4','M4 5h16M12 5v15M8 20h8','M9 15l6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2','M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4','M3 6h7l2 2h9v11H3z','M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z','M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6','M8 5v14M16 5v14','M7 4v16l12-8Z']
+const icon=i=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[i]+'"/></svg>'
+const data=[
+[1,'周五产品评审','周五 14:30，三楼会议室。请带上新版交互稿和上周的可用性测试记录。','刚刚',1],
+[2,'Qt Quick Controls','https://doc.qt.io/qt-6/qtquickcontrols-index.html','2 分钟',0],
+[3,'山间日落','1920 × 1080   ·   PNG','8 分钟',1],
+[4,'季度计划.xlsx','D:/项目资料/季度计划.xlsx','16 分钟',0],
+[1,'构建 Release','cmake --build build/release --parallel 4','24 分钟',0],
+[1,'主题色','#3978EC','10:06',0],
+[2,'设计规范','https://example.org/design','昨天',1]]
+const labels=['全部','文本','链接','图片','文件','收藏']
+let tab=0,q='',sel=0,paused=false,visible=[]
+function layout(mode){return '<article class="'+mode+'"><header>'+icon(0)+'剪贴板历史<small></small><button id="pause" aria-label="暂停或恢复"></button></header><label class="search">'+icon(6)+'<input aria-label="搜索" placeholder="搜索剪贴板历史"><kbd>Ctrl F</kbd></label><div class="tabs"></div><div class="panes"><div class="list"></div><aside></aside></div><footer><span role="status" class="status"></span><button class="action">模拟复制 ↵</button></footer></article>'}
+const variants=['soft','split','dense'].map(m=>()=>layout(m))
+const $=s=>document.querySelector(s)
+function render(){
+ const a=$('article');if(!a)return
+ const dense=a.className=='dense'
+ $('header small').textContent=paused?'已暂停':'监听中';$('header small').classList.toggle('off',paused);$('#pause').innerHTML=icon(paused?8:7)
+ $('.tabs').innerHTML=labels.map((t,i)=>'<button data-tab="'+i+'" class="'+(i===tab?'on':'')+'">'+t+'</button>').join('')
+ visible=data.map((d,i)=>i).filter(i=>(!tab||(tab===5?data[i][4]:data[i][0]===tab))&&data[i].slice(1,3).join(' ').toLowerCase().includes(q.toLowerCase()))
+ if(!visible.includes(sel))sel=visible[0]
+ const detail=d=>'<div class="detail">'+(d[0]===3?'<div class="art"></div>':'')+d[2]+'</div>'
+ $('.list').innerHTML=visible.map((i,k)=>{
+ const d=data[i],n=d[0]
+ return '<div class="row '+(sel===i?'active':'')+'">'+(dense?'<kbd>'+(k+1)+'</kbd>':'')+'<button class="choose" data-id="'+i+'"><span class="glyph '+(n===3?'art':'')+'" style="--ink:'+['','#3781ef','#118b7c','#8a5fdd','#c98324'][n]+'">'+(n===3?'':icon(n))+'</span><span class="text"><strong>'+d[1]+'</strong><small>'+labels[n]+' · '+d[2]+'</small></span></button><time>'+d[3]+'</time><button aria-label="收藏 '+d[1]+'" aria-pressed="'+!!d[4]+'" class="star '+(d[4]?'saved':'')+'" data-star="'+i+'">'+icon(5)+'</button></div>'+(a.className==='soft'&&sel===i&&n===3?detail(d):'')
+ }).join('')||'<div class="empty">没有匹配记录</div>'
+ $('aside').innerHTML=data[sel]?'<small>内容预览</small><h2>'+data[sel][1]+'</h2>'+detail(data[sel]):''
+ $('.status').textContent=visible.length+' 条示例  ·  ↑ ↓ 选择';$('.action').disabled=!data[sel]
+}
+const mountObserver=new MutationObserver(()=>{if($('article')){$('input').value=q;render()}})
+mountObserver.observe($('#stage'),{childList:true})
+document.addEventListener('input',e=>{q=e.target.value;render()})
+document.addEventListener('click',e=>{
+ const b=e.target.closest('article button');if(!b)return
+ if(b.classList.contains('action')){$('.status').textContent='已模拟复制 · 未写入系统剪贴板';return}
+ if(b.id==='pause')paused=!paused
+ if(b.dataset.tab!==undefined)tab=+b.dataset.tab
+ if(b.dataset.id!==undefined)sel=+b.dataset.id
+ if(b.dataset.star!==undefined)data[+b.dataset.star][4]^=1
+ render()
+})
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey&&e.key==='f'){e.preventDefault();$('input').focus()}
+ if(e.key==='Escape'){$('input').blur();q=$('input').value='';render()}
+ if(e.key==='Enter'&&!e.target.closest('button'))$('.action').click()
+ if(['ArrowUp','ArrowDown'].includes(e.key)&&visible.length){e.preventDefault();sel=visible[(visible.indexOf(sel)+(e.key==='ArrowUp'?-1:1)+visible.length)%visible.length];render();$('.row.active').scrollIntoView({block:'nearest'})}
+})
+// `variants` is an array of render functions, one per variant, in picker order.
+const stage = document.getElementById('stage');
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+
+function mount(i) {
+  stage.innerHTML = '';
+  // Clear first, render next frame, so entrance animations re-run.
+  requestAnimationFrame(() => { stage.innerHTML = variants[i](); });
+}
+
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+
+const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+// Enable the slide only after first paint, so load doesn't animate.
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+
+</script></body></html>
