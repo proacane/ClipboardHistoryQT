@@ -1,26 +1,50 @@
 name: Windows build and test
-
-on:
-  push:
-  pull_request:
-
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   windows:
     runs-on: windows-2022
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-      - uses: jurplel/install-qt-action@v4
+      - uses: actions/cache@v4
+        id: sdk
         with:
-          version: '6.11.1'
-          arch: win64_msvc2022_64
-          cache: true
+          path: C:/Qt
+          key: qt6111-mingw1310-${{ hashFiles('.github/workflows/windows-build-test.yml') }}
+      - name: Install verified Qt archives and MinGW
+        if: steps.sdk.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $root = 'https://download.qt.io/online/qtsdkrepository/windows_x86/desktop'
+          function Install-Archive($url, $hash) {
+            curl.exe -fSL --retry 3 --max-time 240 -o sdk.7z $url
+            if ($LASTEXITCODE) { throw "Download failed: $url" }
+            $algorithm = if ($hash.Length -eq 40) { 'SHA1' } else { 'SHA256' }
+            if ((Get-FileHash sdk.7z -Algorithm $algorithm).Hash -ne $hash) { throw "Checksum mismatch: $url" }
+            7z x sdk.7z -oC:\Qt -y -bd
+            if ($LASTEXITCODE) { throw "Extraction failed: $url" }
+          }
+          Install-Archive "$root/tools_mingw1310/qt.tools.win64_mingw1310/13.1.0-202407240918mingw1310.7z" '23c4bdecc1a2d2588f1b32b3e6cbf64d2a7ee852'
+          $modules = @{
+            qtbase = 'DFAC2F242F71512D2D0E54544DA3DC07231ADBCF97113C9F8F1B2AB37AC3A732'
+            qtdeclarative = 'E6F99B568A8C516A1D30DC99D92967C161C22F16C151BC34A831C69DE7DB7CC9'
+            qtsvg = '8CD1D54E02BCDAE2EB8EC450980499F765372217953A38083D24AAC2B19D58FE'
+            qttools = 'EB91C7862E81C7CAF10826AF5F371A3E12008AAC5EB4E05855D2A4AC710B8094'
+          }
+          foreach ($module in $modules.Keys) {
+            Install-Archive "$root/qt6_6111/qt6_6111_mingw/qt.qt6.6111.win64_mingw/6.11.1-0-202605090529$module-Windows-Windows_11_24H2-Mingw-Windows-Windows_11_24H2-X86_64.7z" $modules[$module]
+          }
+          "[Paths]`nPrefix=.." | Set-Content C:/Qt/bin/qt.conf -Encoding ascii
       - name: Configure
-        shell: pwsh
-        run: cmake --preset qt-relwithdebinfo -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
-      - name: Build
-        shell: pwsh
-        run: cmake --build build/relwithdebinfo --parallel 5
-      - name: Test
-        shell: pwsh
-        run: ctest --test-dir build/relwithdebinfo --output-on-failure
+        run: |
+          $env:PATH = "C:\Qt\Tools\mingw1310_64\bin;C:\Qt\bin;$env:PATH"
+          "C:\Qt\bin" >> $env:GITHUB_PATH
+          "C:\Qt\Tools\mingw1310_64\bin" >> $env:GITHUB_PATH
+          cmake --preset qt-relwithdebinfo -DCMAKE_PREFIX_PATH=C:/Qt -DCMAKE_CXX_COMPILER=g++
+      - run: cmake --build build/relwithdebinfo --parallel 4
+      - run: ctest --test-dir build/relwithdebinfo --output-on-failure --no-tests=error
