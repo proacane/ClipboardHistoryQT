@@ -1,4 +1,5 @@
 #include "app_paths.h"
+#include "../history/storage_usage.h"
 
 #include "ini_file.h"
 #include "storage_snapshot.h"
@@ -22,6 +23,28 @@
 #include <utility>
 
 namespace ClipboardHistory::Core {
+void AppPaths::setThumbnailCacheCallbacks(std::function<QVariantMap()> usage, std::function<bool()> clear)
+{
+    thumbnailUsage_ = std::move(usage); clearThumbnails_ = std::move(clear);
+}
+QVariantMap AppPaths::storageUsage() const
+{
+    if (dataDirectory_.isEmpty() || !QFileInfo::exists(databaseFilePath()))
+        return {{QStringLiteral("ok"), false}};
+    const auto usage = measureStorage(databaseFilePath(), imagesDirectory());
+    QVariantMap result = thumbnailUsage_ ? thumbnailUsage_() : QVariantMap();
+    result.insert(QStringLiteral("ok"), true);
+    result.insert(QStringLiteral("databaseBytes"), usage.databaseBytes);
+    result.insert(QStringLiteral("imageBytes"), usage.imageBytes);
+    result.insert(QStringLiteral("historyBytes"), usage.totalBytes());
+    result.insert(QStringLiteral("availableBytes"), QStorageInfo(dataDirectory_).bytesAvailable());
+    return result;
+}
+bool AppPaths::clearThumbnailCache()
+{
+    return clearThumbnails_ && clearThumbnails_();
+}
+
 namespace {
 
 const auto bootstrapName = QStringLiteral("ClipboardHistory.ini");

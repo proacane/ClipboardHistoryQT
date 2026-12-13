@@ -34,6 +34,7 @@ public:
     bool clear();
     bool setRetentionHours(int hours);
     bool setMaximumEntries(int maximum);
+    bool setMaximumStorageMiB(int maximum);
     static constexpr int maxRetentionHours() { return 24 * 3650; }
     bool importLegacy(QString databaseFilePath, QString imagesDirectory);
     bool runBackup(const std::function<void()> &operation);
@@ -58,6 +59,7 @@ signals:
     void clearRequested();
     void retentionHoursRequested(int hours);
     void maximumEntriesRequested(int maximum);
+    void maximumStorageMiBRequested(int maximum);
     void legacyImportRequested(const QString &databaseFilePath, const QString &imagesDirectory);
     void shutdownRequested();
     void initialized(const ClipboardHistory::Core::HistoryServiceStatus &status);
@@ -83,6 +85,7 @@ private:
     QQueue<qsizetype> m_pendingPayloadBytes;
     int m_retentionHours = 0;
     int m_maximumEntries = 0;
+    int m_maximumStorageMiB = 0;
     bool m_ready = false;
     bool m_stopping = false;
     bool m_legacyImportPending = false;

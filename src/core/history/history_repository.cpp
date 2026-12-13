@@ -798,6 +798,18 @@ RepositoryStatus HistoryRepository::remove(qint64 id, QString *orphanImageRef)
     return {};
 }
 
+RepositoryStatus HistoryRepository::compact()
+{
+    if (const auto status = checkThread(); !status) return status;
+    if (!m_database.isOpen()) return failure(RepositoryError::NotInitialized);
+    QSqlQuery query(m_database);
+    if (!query.exec(QStringLiteral("VACUUM"))) return failure(RepositoryError::SqlError);
+    query.finish();
+    if (!query.exec(QStringLiteral("PRAGMA wal_checkpoint(TRUNCATE)")) || !query.next()
+        || query.value(0).toInt() != 0) return failure(RepositoryError::SqlError);
+    return {};
+}
+
 RepositoryStatus HistoryRepository::clear(QStringList *orphanImageRefs)
 {
     if (const auto status = checkThread(); !status)

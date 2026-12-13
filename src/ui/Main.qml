@@ -3935,6 +3935,82 @@ ApplicationWindow {
                     id: storageSection
                     Layout.fillWidth: true
                     spacing: 8
+                    property var usage: ({})
+                    function refreshUsage() { usage = appPaths.storageUsage() }
+                    function mib(bytes) { return (Number(bytes || 0) / 1048576).toFixed(2) + " MiB" }
+                    Component.onCompleted: refreshUsage()
+                    Timer {
+                        interval: 5000
+                        running: storageSection.visible
+                        repeat: true
+                        onTriggered: storageSection.refreshUsage()
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: storageSection.usage.ok
+                            ? "历史占用：" + storageSection.mib(storageSection.usage.historyBytes)
+                              + "（数据库及日志 " + storageSection.mib(storageSection.usage.databaseBytes)
+                              + "，图片 " + storageSection.mib(storageSection.usage.imageBytes) + "）"
+                              + "\n缩略图：磁盘 " + storageSection.mib(storageSection.usage.thumbnailDiskBytes)
+                              + " / 64 MiB；内存 " + storageSection.mib(storageSection.usage.thumbnailMemoryBytes) + " / 16 MiB"
+                              + "\n所在磁盘可用：" + storageSection.mib(storageSection.usage.availableBytes)
+                            : "尚未取得存储占用。"
+                        color: window.textMuted
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: "历史容量软上限（MiB，0 为关闭）"
+                        color: window.textMain
+                        font.pixelSize: 12
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        SpinBox {
+                            id: storageLimitInput
+                            from: 0
+                            to: 1048576
+                            editable: true
+                            value: appSettings.maximumStorageMiB
+                            Accessible.name: "历史容量软上限，MiB"
+                        }
+                        SettingsActionButton {
+                            themeTokens: window
+                            text: "应用上限"
+                            onClicked: {
+                                appSettings.maximumStorageMiB = storageLimitInput.value
+                                window.showStatusMessage(appSettings.maximumStorageMiB > 0
+                                    ? "容量上限已生效，超限时逐批清理最旧的非收藏记录。" : "已关闭容量上限。")
+                            }
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: "上限针对数据库、日志和历史图片。自动清理始终保留收藏及其图片；收藏或数据库最低开销可能超过上限。缩略图缓存独立限额，可随时重建。备份、主题和其他缓存不计入历史上限。"
+                              + (appSettings.maximumStorageMiB > 0 && Number(storageSection.usage.historyBytes || 0) > appSettings.maximumStorageMiB * 1048576
+                                 ? "\n当前超出上限：后台正在清理，或剩余内容受收藏保护、文件被占用；请刷新检查。" : "")
+                        color: window.textMuted
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                    RowLayout {
+                        SettingsActionButton {
+                            themeTokens: window
+                            text: "刷新占用"
+                            onClicked: storageSection.refreshUsage()
+                        }
+                        SettingsActionButton {
+                            themeTokens: window
+                            text: "清理缩略图缓存"
+                            onClicked: {
+                                const ok = appPaths.clearThumbnailCache()
+                                storageSection.refreshUsage()
+                                window.showStatusMessage(ok ? "缩略图缓存已清理，后续预览会自动重建。" : "部分缓存未能清理，请检查目录权限。")
+                            }
+                        }
+                    }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: window.line }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 7

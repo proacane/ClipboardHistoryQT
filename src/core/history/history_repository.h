@@ -88,6 +88,7 @@ public:
     HistoryRepository& operator=(const HistoryRepository&) = delete;
 
     RepositoryStatus initialize();
+    RepositoryStatus compact();
     RepositoryStatus insert(const NewHistoryEntry& entry, qint64& id);
     RepositoryStatus recordOrIncrement(const NewHistoryEntry& entry, qint64& id, bool& incremented);
     LegacyImportRecordResult importLegacyEntry(const QString &sourcePath,

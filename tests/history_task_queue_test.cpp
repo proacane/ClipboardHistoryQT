@@ -180,5 +180,31 @@ int main(int argc, char **argv)
         loop.exec();
         CHECK(stopped && completedPages == (QList<qsizetype>{32, 31}));
     }
+    // Pre-initialization quota reaches the worker; all-favorite overflow terminates,
+    // then removing the favorite reactivates cleanup without touching the clipboard.
+    const auto quotaDb=scratch.filePath(QStringLiteral("quota.sqlite"));
+    {
+        HistoryService setup(quotaDb,imagesPath); CHECK(setup.initialize());
+        auto saved=setup.record({QStringLiteral("text"),QString(700000,QChar(0x4e2d)),{}});
+        CHECK(saved.status); CHECK(setup.setFavorite(saved.id,true).status);
+    }
+    {
+        HistoryTaskQueue queue(quotaDb,imagesPath);
+        CHECK(queue.setMaximumStorageMiB(1)); CHECK(!queue.setMaximumStorageMiB(-1));
+        CHECK(waitForInitialization(queue));
+        QEventLoop loop; bool kept=false,removed=false,failed=false;
+        QObject::connect(&queue,&HistoryTaskQueue::retentionCompleted,&loop,[&](const auto &result) {
+            if(!result.status) { failed=true; loop.quit(); return; }
+            if(result.removedCount>0) { removed=true; loop.quit(); }
+            else if(!kept) { kept=true; queue.setFavorite(1,false); }
+        });
+        QTimer::singleShot(10000,&loop,&QEventLoop::quit); loop.exec();
+        CHECK(kept && removed && !failed);
+        queue.shutdown(); CHECK(!queue.setMaximumStorageMiB(1));
+    }
+    {
+        HistoryRepository reopened(quotaDb); CHECK(reopened.initialize());
+        CHECK(reopened.page(0,10).entries.isEmpty());
+    }
     return testShutdownWithBacklog(scratch, 100, HistoryTaskQueue::ShutdownMode::SkipPendingPages);
 }

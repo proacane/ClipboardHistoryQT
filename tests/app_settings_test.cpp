@@ -169,6 +169,15 @@ int main(int argc, char **argv)
     if (!scratch.isValid())
         return 1;
     const QDir directory(scratch.path());
+    AppSettings quota(directory.filePath(QStringLiteral("quota.ini")));
+    if (!quota.setProperty("maximumStorageMiB", 16) || quota.property("maximumStorageMiB").toInt() != 16) return 1;
+    AppSettings quotaReopened(directory.filePath(QStringLiteral("quota.ini")));
+    if (quotaReopened.property("maximumStorageMiB").toInt() != 16) return 1;
+    quotaReopened.setProperty("maximumStorageMiB", -1);
+    if (quotaReopened.property("maximumStorageMiB").toInt() != 16) return 1;
+    if (!AppSettings::useSafeRestoreDefaults(directory.filePath(QStringLiteral("quota.ini")))) return 1;
+    AppSettings quotaRestored(directory.filePath(QStringLiteral("quota.ini")));
+    if (quotaRestored.property("maximumStorageMiB").toInt() != 0) return 1;
     return migrateAndReopen(directory.filePath(QStringLiteral("old.ini")))
         && validateValues(directory.filePath(QStringLiteral("invalid.ini")))
         && rejectsBadVersions(directory) ? 0 : 1;

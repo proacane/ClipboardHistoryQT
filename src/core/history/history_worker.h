@@ -28,6 +28,7 @@ public slots:
     void clear();
     void setRetentionHours(int hours);
     void setMaximumEntries(int maximum);
+    void setMaximumStorageMiB(int maximum);
     void importLegacy(const QString &databaseFilePath, const QString &imagesDirectory);
     void shutdown();
 
@@ -49,6 +50,7 @@ private:
     QTimer m_retentionTimer;
     int m_retentionHours = 0;
     int m_maximumEntries = 0;
+    int m_maximumStorageMiB = 0;
     bool m_retentionPending = false;
     QString m_databaseFilePath;
     QString m_imagesDirectory;

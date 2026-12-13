@@ -36,6 +36,7 @@ HistoryTaskQueue::HistoryTaskQueue(QString databaseFilePath, QString imagesDirec
             Qt::QueuedConnection);
     connect(this, &HistoryTaskQueue::clearRequested, m_worker, &HistoryWorker::clear,
             Qt::QueuedConnection);
+    connect(this, &HistoryTaskQueue::maximumStorageMiBRequested, m_worker, &HistoryWorker::setMaximumStorageMiB, Qt::QueuedConnection);
     connect(this, &HistoryTaskQueue::maximumEntriesRequested, m_worker, &HistoryWorker::setMaximumEntries, Qt::QueuedConnection);
     connect(this, &HistoryTaskQueue::retentionHoursRequested, m_worker, &HistoryWorker::setRetentionHours, Qt::QueuedConnection);
     connect(m_worker, &HistoryWorker::retentionCompleted, this, &HistoryTaskQueue::retentionCompleted, Qt::QueuedConnection);
@@ -146,6 +147,14 @@ bool HistoryTaskQueue::clear()
     return true;
 }
 
+bool HistoryTaskQueue::setMaximumStorageMiB(int maximum)
+{
+    if (m_stopping || maximum < 0 || maximum > 1048576) return false;
+    m_maximumStorageMiB = maximum;
+    if (m_ready) emit maximumStorageMiBRequested(maximum);
+    return true;
+}
+
 bool HistoryTaskQueue::setMaximumEntries(int maximum)
 {
     if (m_stopping || maximum < 0) return false;
@@ -198,6 +207,7 @@ void HistoryTaskQueue::onInitialized(const HistoryServiceStatus &status)
     m_ready = static_cast<bool>(status) && !m_stopping;
     if (m_ready && m_retentionHours > 0) emit retentionHoursRequested(m_retentionHours);
     if (m_ready && m_maximumEntries > 0) emit maximumEntriesRequested(m_maximumEntries);
+    if (m_ready && m_maximumStorageMiB > 0) emit maximumStorageMiBRequested(m_maximumStorageMiB);
     emit initialized(status);
 }
 

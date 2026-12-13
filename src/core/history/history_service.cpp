@@ -1,6 +1,7 @@
 #include "history_service.h"
 
 #include <QDateTime>
+#include <limits>
 #include <QFileInfo>
 #include <QThread>
 
@@ -25,7 +26,8 @@ bool sourceFilesMissing(const QStringList &paths)
 } // namespace
 
 HistoryService::HistoryService(QString databaseFilePath, QString imagesDirectory, HistoryRepository::OpenMode mode)
-    : m_ownerThread(QThread::currentThread()),
+    : m_databaseFilePath(databaseFilePath), m_imagesDirectory(imagesDirectory),
+      m_ownerThread(QThread::currentThread()),
       m_repository(std::move(databaseFilePath), mode),
       m_imageStore(std::move(imagesDirectory), mode == HistoryRepository::OpenMode::CreateIfMissing)
 {
@@ -41,6 +43,42 @@ HistoryServiceStatus HistoryService::initialize()
     }
     m_initialized = true;
     return {};
+}
+
+HistoryStorageUsage HistoryService::storageUsage() const
+{
+    HistoryStorageUsage result;
+    if (QThread::currentThread() != m_ownerThread) result.status = failure(HistoryServiceError::WrongThread);
+    else if (!m_initialized) result.status = failure(HistoryServiceError::NotInitialized);
+    else static_cast<StorageUsage &>(result) = measureStorage(m_databaseFilePath, m_imagesDirectory);
+    return result;
+}
+
+HistoryMutationResult HistoryService::enforceStorageLimit(qint64 maximumBytes)
+{
+    const auto usage = storageUsage();
+    if (!usage.status) return {usage.status};
+    if (maximumBytes < 0) return {failure(HistoryServiceError::InvalidEntry)};
+    if (!maximumBytes || usage.totalBytes() <= maximumBytes) return {};
+    // Reclaim reusable SQLite pages before deleting any records.
+    auto compact = m_repository.compact();
+    if (!compact) return {{HistoryServiceError::RepositoryFailure, compact.error}};
+    if (storageUsage().totalBytes() <= maximumBytes) return {};
+    HistoryMutationResult result;
+    QStringList orphans;
+    // One oldest non-favorite per pass avoids deleting more than the byte target needs.
+    auto status = m_repository.enforceRetention(std::numeric_limits<qint64>::max(), 0, 1,
+                                               result.removedCount, orphans);
+    if (!status) return {{HistoryServiceError::RepositoryFailure, status.error}};
+    for (const auto &ref : orphans) {
+        const auto cleanup = m_imageStore.remove(ref);
+        result.cleanupPending |= !cleanup && cleanup.error != ImageStoreError::NotFound;
+    }
+    if (result.removedCount) {
+        compact = m_repository.compact();
+        if (!compact) result.status = {HistoryServiceError::RepositoryFailure, compact.error};
+    }
+    return result;
 }
 
 HistoryRecordResult HistoryService::record(const HistoryCapture& capture)

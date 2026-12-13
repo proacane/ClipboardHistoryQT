@@ -88,6 +88,7 @@ const std::array<AppSettings::Setting, AppSettings::FieldCount> AppSettings::def
     {"Interaction", "doubleClickToPaste", false},
     {"Retention", "maximumEntries", 0},
     {"Retention", "retentionHours", 0},
+    {"Retention", "maximumStorageMiB", 0},
 }};
 
 AppSettings::AppSettings(const QString &filePath, bool createIfMissing)
@@ -149,7 +150,7 @@ QString AppSettings::validateExistingFile(const QString &filePath)
 bool AppSettings::useSafeRestoreDefaults(const QString &filePath)
 {
     QVariantMap values;
-    for (const Field field : {RetentionHours, MaximumEntries, StartWithWindows,
+    for (const Field field : {RetentionHours, MaximumEntries, MaximumStorageMiB, StartWithWindows,
                               AutoPasteIntoPreviousWindow, DoubleClickToPaste}) {
         const Setting &setting = definitions_[field];
         values.insert(settingKey(setting.category, setting.name),
@@ -185,6 +186,9 @@ QVariant AppSettings::validate(Field field, const QVariant &value)
         case MaximumEntries:
             if (number >= 0 && number <= std::numeric_limits<int>::max())
                 return int(number);
+            return {};
+        case MaximumStorageMiB:
+            if (number == 0 || (number >= 1 && number <= 1048576)) return int(number);
             return {};
         case RetentionHours:
             if (number >= 0 && number <= HistoryTaskQueue::maxRetentionHours())
@@ -334,6 +338,11 @@ void AppSettings::setMaximumEntries(int value)
 {
     if (write(MaximumEntries, value))
         emit maximumEntriesChanged();
+}
+
+void AppSettings::setMaximumStorageMiB(int value)
+{
+    if (write(MaximumStorageMiB, value)) emit maximumStorageMiBChanged();
 }
 
 void AppSettings::setRetentionHours(int value)

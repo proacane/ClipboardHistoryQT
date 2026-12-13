@@ -24,6 +24,7 @@ class AppSettings final : public QObject
     Q_PROPERTY(bool autoPasteIntoPreviousWindow READ autoPasteIntoPreviousWindow WRITE setAutoPasteIntoPreviousWindow NOTIFY autoPasteIntoPreviousWindowChanged)
     Q_PROPERTY(bool doubleClickToPaste READ doubleClickToPaste WRITE setDoubleClickToPaste NOTIFY doubleClickToPasteChanged)
     Q_PROPERTY(int maximumEntries READ maximumEntries WRITE setMaximumEntries NOTIFY maximumEntriesChanged)
+    Q_PROPERTY(int maximumStorageMiB READ maximumStorageMiB WRITE setMaximumStorageMiB NOTIFY maximumStorageMiBChanged)
     Q_PROPERTY(int retentionHours READ retentionHours WRITE setRetentionHours NOTIFY retentionHoursChanged)
 
 public:
@@ -48,6 +49,8 @@ public:
     bool autoPasteIntoPreviousWindow() const { return values_[AutoPasteIntoPreviousWindow].toBool(); }
     bool doubleClickToPaste() const { return values_[DoubleClickToPaste].toBool(); }
     int maximumEntries() const { return values_[MaximumEntries].toInt(); }
+    int maximumStorageMiB() const { return values_[MaximumStorageMiB].toInt(); }
+    void setMaximumStorageMiB(int value);
     int retentionHours() const { return values_[RetentionHours].toInt(); }
 
     void setThemeMode(const QString &value);
@@ -85,11 +88,12 @@ signals:
     void doubleClickToPasteChanged();
     void maximumEntriesChanged();
     void retentionHoursChanged();
+    void maximumStorageMiBChanged();
 
 private:
     enum Field { ThemeMode, SelectedImportedThemeId, ImportedThemesJson, CustomThemeJson,
                  WindowSizeWidth, WindowSizeHeight, ResolutionLocked, AlwaysOnTop, AutoHideOnBlur, CloseAction,
-                 StartWithWindows, GlobalHotkey, AutoPasteIntoPreviousWindow, DoubleClickToPaste, MaximumEntries, RetentionHours, FieldCount };
+                 StartWithWindows, GlobalHotkey, AutoPasteIntoPreviousWindow, DoubleClickToPaste, MaximumEntries, RetentionHours, MaximumStorageMiB, FieldCount };
     struct Setting { const char *category; const char *name; QVariant defaultValue; };
     static const std::array<Setting, FieldCount> definitions_;
     static QVariant validate(Field field, const QVariant &value);

@@ -37,6 +37,9 @@ public:
     Q_INVOKABLE QVariantMap createBackup(const QUrl &parent);
     Q_INVOKABLE QVariantMap scheduleRestore(const QUrl &backup);
     Q_INVOKABLE bool cancelRestore();
+    Q_INVOKABLE QVariantMap storageUsage() const;
+    Q_INVOKABLE bool clearThumbnailCache();
+    void setThumbnailCacheCallbacks(std::function<QVariantMap()> usage, std::function<bool()> clear);
 
     QString controlDirectory() const { return controlDirectory_; }
     QString bootstrapFilePath() const;
@@ -80,6 +83,8 @@ private:
     QString pendingRestore_;
     bool themesInData_ = false;
     BackupRunner backupRunner_;
+    std::function<QVariantMap()> thumbnailUsage_;
+    std::function<bool()> clearThumbnails_;
     QString error_;
     bool fresh_ = false;
     bool registered_ = false;

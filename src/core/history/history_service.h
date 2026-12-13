@@ -2,6 +2,7 @@
 
 #include "history_repository.h"
 #include "image_store.h"
+#include "storage_usage.h"
 #include "../import/legacy_importer.h"
 
 #include <QImage>
@@ -63,12 +64,16 @@ struct HistoryLegacyImportResult {
     bool cleanupPending = false;
 };
 
+struct HistoryStorageUsage : StorageUsage { HistoryServiceStatus status; };
+
 class HistoryService final {
 public:
     HistoryService(QString databaseFilePath, QString imagesDirectory,
                    HistoryRepository::OpenMode mode = HistoryRepository::OpenMode::CreateIfMissing);
 
     HistoryServiceStatus initialize();
+    HistoryStorageUsage storageUsage() const;
+    HistoryMutationResult enforceStorageLimit(qint64 maximumBytes);
     HistoryRecordResult record(const HistoryCapture& capture);
     HistoryPage page(qint64 offset, qint64 limit);
     HistoryPreviewPage previewPage(qint64 offset, qint64 limit,
@@ -87,6 +92,8 @@ public:
                                            const QString &imagesDirectory);
 
 private:
+    QString m_databaseFilePath;
+    QString m_imagesDirectory;
     QThread *m_ownerThread;
     HistoryRepository m_repository;
     ImageStore m_imageStore;

@@ -37,7 +37,7 @@ void HistoryWorker::record(const HistoryCapture &capture)
     }
     const auto result = m_service->record(capture);
     emit recordCompleted(result);
-    if (result.status && m_maximumEntries > 0) scheduleRetention();
+    if (result.status && (m_maximumEntries > 0 || m_maximumStorageMiB > 0)) scheduleRetention();
 }
 
 void HistoryWorker::requestPage(qint64 offset, qint64 limit, const QString &search,
@@ -74,7 +74,7 @@ void HistoryWorker::setFavorite(qint64 id, bool favorite)
 {
     emit mutationCompleted(m_service ? m_service->setFavorite(id, favorite)
                                      : HistoryMutationResult{{HistoryServiceError::NotInitialized}});
-    if (!favorite && m_maximumEntries > 0) scheduleRetention();
+    if (!favorite && (m_maximumEntries > 0 || m_maximumStorageMiB > 0)) scheduleRetention();
 }
 
 void HistoryWorker::remove(qint64 id)
@@ -94,12 +94,18 @@ void HistoryWorker::importLegacy(const QString &databaseFilePath, const QString 
     emit legacyImportCompleted(m_service
         ? m_service->importLegacy(databaseFilePath, imagesDirectory)
         : HistoryLegacyImportResult{{HistoryServiceError::NotInitialized}});
-    if (m_maximumEntries > 0) scheduleRetention();
+    if ((m_maximumEntries > 0 || m_maximumStorageMiB > 0)) scheduleRetention();
 }
 
 void HistoryWorker::setRetentionHours(int hours)
 {
     m_retentionHours = hours;
+    updateRetentionTimer();
+}
+
+void HistoryWorker::setMaximumStorageMiB(int maximum)
+{
+    m_maximumStorageMiB = maximum;
     updateRetentionTimer();
 }
 
@@ -111,7 +117,7 @@ void HistoryWorker::setMaximumEntries(int maximum)
 
 void HistoryWorker::updateRetentionTimer()
 {
-    if (m_retentionHours == 0 && m_maximumEntries == 0) m_retentionTimer.stop();
+    if (m_retentionHours == 0 && m_maximumEntries == 0 && m_maximumStorageMiB == 0) m_retentionTimer.stop();
     else {
         m_retentionTimer.start();
         scheduleRetention();
@@ -120,7 +126,7 @@ void HistoryWorker::updateRetentionTimer()
 
 void HistoryWorker::scheduleRetention()
 {
-    if ((m_retentionHours <= 0 && m_maximumEntries <= 0) || !m_service || m_retentionPending) return;
+    if ((m_retentionHours <= 0 && m_maximumEntries <= 0 && m_maximumStorageMiB <= 0) || !m_service || m_retentionPending) return;
     m_retentionPending = true;
     QMetaObject::invokeMethod(this, &HistoryWorker::removeExpired, Qt::QueuedConnection);
 }
@@ -128,18 +134,27 @@ void HistoryWorker::scheduleRetention()
 void HistoryWorker::removeExpired()
 {
     m_retentionPending = false;
-    if ((m_retentionHours <= 0 && m_maximumEntries <= 0) || !m_service) return;
+    if ((m_retentionHours <= 0 && m_maximumEntries <= 0 && m_maximumStorageMiB <= 0) || !m_service) return;
     const auto cutoff = m_retentionHours > 0
         ? QDateTime::currentMSecsSinceEpoch() - qint64(m_retentionHours) * 3600000 : 0;
-    const auto result = m_service->enforceRetention(cutoff, m_maximumEntries);
+    HistoryMutationResult result;
+    if (cutoff > 0 || m_maximumEntries > 0) result = m_service->enforceRetention(cutoff, m_maximumEntries);
+    qint64 diskRemoved = 0;
+    if (result.status && m_maximumStorageMiB > 0) {
+        const auto disk = m_service->enforceStorageLimit(qint64(m_maximumStorageMiB) * 1024 * 1024);
+        result.status = disk.status;
+        diskRemoved = disk.removedCount;
+        result.removedCount += diskRemoved;
+        result.cleanupPending |= disk.cleanupPending;
+    }
     emit retentionCompleted(result);
     // Yield between batches so queued capture, search and settings changes can run.
-    if (result.status && result.removedCount == 500) scheduleRetention();
+    if (result.status && (result.removedCount >= 500 || diskRemoved > 0)) scheduleRetention();
 }
 
 void HistoryWorker::shutdown()
 {
-    m_retentionHours = m_maximumEntries = 0;
+    m_retentionHours = m_maximumEntries = m_maximumStorageMiB = 0;
     m_retentionTimer.stop();
     m_service.reset();
     QThread::currentThread()->quit();

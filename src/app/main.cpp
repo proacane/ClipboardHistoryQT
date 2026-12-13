@@ -117,6 +117,10 @@ int main(int argc, char *argv[])
     });
     ClipboardHistory::Core::ClipboardCapture clipboardCapture(QGuiApplication::clipboard(), &historyQueue);
     ClipboardHistory::Core::HistoryModel historyModel(&historyQueue, appPaths.imagesDirectory());
+    historyQueue.setMaximumStorageMiB(appSettings.maximumStorageMiB());
+    QObject::connect(&appSettings, &AppSettings::maximumStorageMiBChanged, &historyQueue, [&] {
+        historyQueue.setMaximumStorageMiB(appSettings.maximumStorageMiB());
+    });
     historyModel.setMaximumEntries(appSettings.maximumEntries());
     historyModel.setRetentionHours(appSettings.retentionHours());
     QObject::connect(&appSettings, &AppSettings::maximumEntriesChanged, &historyModel, [&] {
@@ -177,9 +181,12 @@ int main(int argc, char *argv[])
 
     const auto graphicsConfiguration = ClipboardHistory::prepareGraphicsCache(activeDataPath);
     QQmlApplicationEngine engine;
-    engine.addImageProvider(QStringLiteral("history-thumbnail"),
-                            new ClipboardHistory::HistoryThumbnailProvider(
-                                appPaths.imagesDirectory()));
+    auto *thumbnailProvider = new ClipboardHistory::HistoryThumbnailProvider(appPaths.imagesDirectory());
+    engine.addImageProvider(QStringLiteral("history-thumbnail"), thumbnailProvider);
+    appPaths.setThumbnailCacheCallbacks([thumbnailProvider] {
+        return QVariantMap{{QStringLiteral("thumbnailDiskBytes"), thumbnailProvider->diskBytes()},
+                           {QStringLiteral("thumbnailMemoryBytes"), thumbnailProvider->memoryBytes()}};
+    }, [thumbnailProvider] { return thumbnailProvider->clearCache(); });
     // Configure graphics before showing the QML window and starting its render thread.
     engine.setInitialProperties({{QStringLiteral("visible"), false}});
     engine.rootContext()->setContextProperty(QStringLiteral("appPaths"), &appPaths);
