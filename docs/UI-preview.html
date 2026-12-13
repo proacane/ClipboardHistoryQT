@@ -106,12 +106,12 @@
 .soft .active .text small{white-space:normal;overflow-wrap:anywhere}
 body:has(.quick){background:radial-gradient(ellipse at 18% 10%,#415473,transparent 57%),radial-gradient(ellipse at 85% 83%,#3f455e,transparent 55%),#141c2c}
 #stage:has(.quick){padding:14px 8px 80px}
-.quick,.viewer{--muted:#a7b0bf;--line:#ffffff16;--blue:#8ac1ff;background:#1b1e25;color:#f0f3f9;border:1px solid #ffffff24;box-shadow:0 26px 80px #080b154f,0 4px 14px #080b1538;border-radius:18px;overflow:hidden;color-scheme:dark}
+.quick{--muted:#a7b0bf;--line:#ffffff16;--blue:#8ac1ff;background:#1b1e25;color:#f0f3f9;border:1px solid #ffffff24;box-shadow:0 26px 80px #080b154f,0 4px 14px #080b1538;border-radius:18px;overflow:hidden;color-scheme:dark}
 .quick{width:min(644px,100%);min-width:0;height:min(750px,calc(100dvh - 94px));display:flex;flex-direction:column;animation:open .16s ease-out}
-.quick button,.viewer button{border-radius:7px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 9px;flex:none;white-space:nowrap}
-.quick button:hover,.viewer button:hover{background:#ffffff12}
-.quick button:focus-visible,.viewer button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
-.qhead,.qbar,.qactions,.qfoot,.vhead,.vfoot,.qleft{display:flex;align-items:center;gap:6px}
+.quick button{border-radius:7px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 9px;flex:none;white-space:nowrap}
+.quick button:hover{background:#ffffff12}
+.quick button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.qhead,.qbar,.qactions,.qfoot,.qleft{display:flex;align-items:center;gap:6px}
 .qhead{padding:10px 14px 7px;gap:10px;color:var(--muted)}
 .qhead>svg{width:21px;height:21px}.qhead input{color:#fff;font-size:16px;min-width:0;padding:0;height:38px}
 .qhead input::placeholder{color:#a9b0c0}
@@ -134,28 +134,19 @@ body:has(.quick){background:radial-gradient(ellipse at 18% 10%,#415473,transpare
 .qicon{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:#ffffff0b;color:#91bfff;flex:none}
 .qicon.file{color:#7cdbb4}.qicon.link{color:#c1a4ff}.qicon.missing{color:#ffbf80}
 .shot{flex:none;display:grid;place-items:center;width:166px;height:96px;border-radius:7px;overflow:hidden;background:#12151d}
-.shot img,.canvas img{width:100%;height:100%;object-fit:contain;min-height:0;min-width:0}
+.shot img{width:100%;height:100%;object-fit:contain;min-height:0;min-width:0}
 .checker{background:repeating-conic-gradient(#39404e 0 25%,#2a303b 0 50%) 0/16px 16px}
 .qbody.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(173px,100%),1fr));gap:8px;align-content:start;padding-top:10px}
 .grid .qrow{display:block;position:relative;padding:5px;margin:0;min-width:0;background-color:#ffffff06}
 .grid .chosen{background:#283c59}.grid .pick{width:100%;flex-direction:column;align-items:stretch;gap:7px;padding:0}
 .grid .shot{width:100%;height:142px}.grid .qinfo{padding:0 5px 5px}.grid .fav{position:absolute;top:9px;right:9px;background:#10131cbf;color:white}.grid time,.grid em{display:none}
-.qfoot,.vfoot{border-top:1px solid var(--line);padding:10px 14px;font-size:12px;color:var(--muted);justify-content:space-between}
-.qfoot span,.vhead strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
-.quick .primary,.viewer .primary{background:#4288ec;color:white;font-weight:550;padding:7px 12px}
-.quick .primary:hover,.viewer .primary:hover{background:#3475d1}
+.qfoot{border-top:1px solid var(--line);padding:10px 14px;font-size:12px;color:var(--muted);justify-content:space-between}
+.qfoot span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.quick .primary{background:#4288ec;color:white;font-weight:550;padding:7px 12px}
+.quick .primary:hover{background:#3475d1}
 .quick button:disabled{opacity:.4;cursor:default}
-.viewer{width:min(700px,95vw);max-width:96vw;max-height:88dvh;padding:0;margin:auto}
-.viewer[open]{display:flex;flex-direction:column;animation:open .14s ease-out}
-.viewer::backdrop{background:#080c15aa;backdrop-filter:blur(5px)}
-.vhead{padding:13px 15px;justify-content:space-between;gap:10px}.vhead strong{font-size:15px}
-.vcontent{overflow:auto;padding:16px;background:#13161d;overflow-wrap:anywhere;white-space:pre-wrap;scrollbar-width:thin}
-.canvas{height:min(56vh,480px);overflow:auto;display:grid;place-items:center}
-.canvas.zoom{display:block}.canvas.zoom img{width:auto;height:auto;max-width:none;display:block}
-.vcontent p{margin:8px 0}.vcontent li{padding:7px 0;border-bottom:1px solid var(--line)}
-.vcontent ul{list-style:none;padding:0;margin:0}.vfoot{flex-wrap:wrap}
 .qempty{text-align:center;grid-column:1/-1;color:var(--muted);padding:42px 12px}.qempty button{color:var(--blue)}
-@media(max-width:540px){.qhead kbd,.qrow time,.quick kbd{display:none}.shot{width:110px;height:80px}.quick .pick{gap:8px}.qrow{padding:3px}.qbody{padding:4px 6px}.qfilters button{padding:6px 7px}.qbar{padding:0 6px 8px}.qfoot,.vfoot{padding:8px;gap:2px}.qfoot button{padding:6px}.qbody.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid .shot{height:112px}.qhead input{font-size:14px}}
+@media(max-width:540px){.qhead kbd,.qrow time,.quick kbd{display:none}.shot{width:110px;height:80px}.quick .pick{gap:8px}.qrow{padding:3px}.qbody{padding:4px 6px}.qfilters button{padding:6px 7px}.qbar{padding:0 6px 8px}.qfoot{padding:8px;gap:2px}.qfoot button{padding:6px}.qbody.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid .shot{height:112px}.qhead input{font-size:14px}}
 @media(max-height:510px){.qhead{padding:3px 12px}.qbar{padding-bottom:4px}.qfoot{padding:5px 10px}#stage:has(.quick){padding:4px 6px 52px}.quick{height:calc(100dvh - 56px)}body:has(.quick) .proto-picker{bottom:7px}}
 @media(prefers-reduced-motion:reduce){.quick,.viewer[open]{animation:none}}
 .quick .qhead button[aria-pressed=true]{color:#ffca80;background:#ffb15c14}
@@ -170,7 +161,7 @@ body:has(.quick){background:radial-gradient(ellipse at 18% 10%,#415473,transpare
 .quick button:not(:disabled):active{transform:scale(.985)}
 @media(prefers-reduced-motion:reduce){.quick button:not(:disabled):active{transform:none}}
 
-/* Quick picker: a fixed column rhythm, with detail rows in the same scroll surface. */
+/* Quick picker: text and images share the same inline content column. */
 .quick{--blue:#76e5cb;--muted:#9daab9;background:#171b22;border-radius:12px;height:min(660px,calc(100dvh - 94px));width:min(700px,100%)}
 .quick .qhead{padding:11px 16px 8px}
 .qhead>svg,.quick .qfilters button[aria-pressed=true]{color:var(--blue)}
@@ -182,8 +173,6 @@ body:has(.quick){background:radial-gradient(ellipse at 18% 10%,#415473,transpare
 .qbody:not(.grid) .qrow{flex-wrap:wrap;gap:0;margin:0;border:none;border-radius:0;border-bottom:1px solid #ffffff0d;padding:0 10px}
 .qbody:not(.grid) .chosen{background:#21393d;box-shadow:inset 3px 0 var(--blue)}
 .qbody:not(.grid) .pick{padding:5px 6px;gap:10px;min-height:41px}
-.num{color:#8995a6;font:12px Consolas,monospace;width:20px;flex:none}
-.chosen .num{color:var(--blue)}
 .qbody:not(.grid) .qicon{width:22px;height:24px;background:none;border-radius:0}
 .qbody:not(.grid) .qinfo{display:flex;align-items:center;gap:12px}
 .qbody:not(.grid) .qinfo b{flex:1;font-size:13px;min-width:0}
@@ -199,7 +188,7 @@ body:has(.quick){background:radial-gradient(ellipse at 18% 10%,#415473,transpare
 .quick .fold{color:#acbacc;width:30px;padding:6px}
 .fold svg{width:14px;height:14px}
 .fold[aria-expanded=true] svg{transform:rotate(180deg);color:var(--blue)}
-.grid .num,.grid .fold{display:none}
+.grid .fold{display:none}
 .qinline{flex:0 0 100%;min-width:0;padding:0 34px 13px 64px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;color:#dce6eb;user-select:text;font-size:13px}
 .qinline.code{font:13px/1.65 Consolas,monospace;color:#a5e5cd}
 .qinline ul{margin:0;padding:0;list-style:none}
@@ -218,9 +207,39 @@ body:has(.quick){background:radial-gradient(ellipse at 18% 10%,#415473,transpare
 .qbody:not(.grid) .shot{width:76px;height:54px}
 .qbody:not(.grid) .photo b{display:block}
 .qbody:not(.grid) .photo em{display:none}
-.num{display:none}.qinline{padding:0 8px 10px 34px}
 }
 @media(max-height:510px){.quick{height:calc(100dvh - 56px)}.quick .qhead{padding:2px 12px}}
+
+.payload{display:flex;align-items:center;min-width:0;flex:1;gap:12px}
+.raw,.payload small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.raw{flex:1;font-size:13px;line-height:1.65}
+.payload small{max-width:52%;flex-shrink:0}
+.qrow.expanded{align-items:flex-start}
+.expanded .pick{align-items:flex-start;padding-block:9px}
+.expanded .payload{display:block}
+.expanded .raw,.expanded .payload small{display:block;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+.expanded .raw{user-select:text}
+.expanded small{margin-top:5px}
+.expanded time,.expanded .fav,.expanded .fold{align-self:flex-start;margin-top:4px}
+.expanded time{padding-top:6px}
+.fullshot{display:block;width:100%;border-radius:5px;overflow:hidden}
+.fullshot img{display:block;width:100%;height:auto}
+.photo .payload small{flex:1;max-width:none}
+.quick .qinline{padding:0 12px 10px 38px}
+.grid .qrow .qicon{display:none}
+.grid .payload{display:block;width:100%}
+.grid .payload small{display:block;max-width:100%;padding:4px}
+.grid .qrow.expanded{grid-column:1/-1}
+.grid .qrow.expanded .fav{top:4px}
+.qbody:not(.grid) .photo .shot{width:138px;height:78px}
+.qbody:not(.grid) .photo .qicon{color:#7bc7f4}
+.qbody:not(.grid) .photo .qicon.file{color:#7cdbb4}
+@media(max-width:540px){
+.payload{display:block}
+.payload small,.raw{display:block;max-width:100%}
+.photo:not(.expanded) .payload small{display:none}
+.qbody:not(.grid) .photo .shot{width:min(100%,126px);height:70px}
+}
 </style>
 <body><main id="stage"></main>
 <nav class="proto-picker" aria-label="Prototype variants">
@@ -273,7 +292,7 @@ const quickView=(()=>{
  const body=d=>d.files?d.files.map(x=>folder+x).join('\n'):d.body||d.name
  const root=()=>$('.quick')
  let filter=0,selected=0,shown=[],query='',grid=false,expanded=null
- const layout=()=>'<section class="quick" aria-label="速选剪贴板"><div class="qhead">'+icon(6)+'<input type="search" aria-label="搜索" placeholder="搜索文本、图片或文件名"><kbd>Ctrl F</kbd><button id="qpause"></button></div><div class="qbar"><div class="qfilters"></div><div class="qactions"></div></div><div class="qbody"></div><div class="qfoot"><span role="status"></span><div class="qleft"><button id="peek">预览 <kbd>Space</kbd></button><button class="primary" id="copy"></button></div></div><dialog class="viewer" aria-labelledby="vtitle"></dialog></section>'
+ const layout=()=>'<section class="quick" aria-label="速选剪贴板"><div class="qhead">'+icon(6)+'<input type="search" aria-label="搜索" placeholder="搜索文本、图片或文件名"><kbd>Ctrl F</kbd><button id="qpause"></button></div><div class="qbar"><div class="qfilters"></div><div class="qactions"></div></div><div class="qbody"></div><div class="qfoot"><span role="status"></span><div class="qleft"><button id="peek">预览 <kbd>Space</kbd></button><button class="primary" id="copy"></button></div></div></section>'
  const pic=(d,cls)=>'<span class="'+cls+(d.pic===report&&cls==='shot'?' tall':'')+(d.alpha?' checker':'')+'"><img alt="'+d.name+'" src="'+d.pic+'"></span>'
  const action=d=>d?.lost?'模拟复制路径':'模拟复制'
  function paint(reset=false){
@@ -291,31 +310,31 @@ const quickView=(()=>{
   place.classList.toggle('grid',gallery)
   if(reset||!shown.includes(expanded))expanded=null
   const scroll=place.scrollTop
-  place.innerHTML=shown.map((i,k)=>{
+  place.innerHTML=shown.map(i=>{
    const d=list[i],active=i===selected,open=expanded===i
-   const thumb=d.pic?pic(d,'shot'):'<span class="qicon '+(d.lost?'missing':d.type===4?'file':d.type===2?'link':'')+'">'+(d.lost?'!':icon(d.type))+'</span>'
-   const hint=d.pic?'查看大图':open?'收起':'展开'
-   const detail=!open?'':'<div class="qinline '+(d.name==='构建命令'?'code':'')+'">'+
-     (d.files?'<ul>'+d.files.map((name,j)=>'<li class="'+(d.lost?.includes(j)?'warn':'')+'">'+(d.lost?.includes(j)?'失效 · ':'')+'<span>'+folder+'</span>'+name+'</li>').join('')+'</ul>':
-       (d.body&&d.type===4&&!d.body.endsWith(d.name)?'<p>'+d.name+'</p>':'')+body(d))+'</div>'
-   return '<div class="qrow '+(active?'chosen ':'')+(d.pic?'photo':'')+'">'+
-     '<button class="pick" data-pick="'+i+'" aria-pressed="'+active+'" title="'+hint+'"><span class="num">'+String(k+1).padStart(2,'0')+'</span>'+thumb+
-     '<span class="qinfo">'+(d.tag?'<em>'+d.tag+'</em>':'')+'<b>'+(open&&!d.body&&!d.files?labels[d.type]:d.name)+'</b>'+
-     (d.meta||d.body?'<small class="'+(d.lost?'warn':'')+'">'+(d.meta||d.body)+'</small>':'')+'</span></button>'+
-     '<time>'+d.time+'</time><button class="fav '+(d.star?'saved':'')+'" data-fav="'+i+'" aria-label="收藏 '+d.name+'" aria-pressed="'+!!d.star+'">'+icon(5)+'</button>'+
-     '<button class="fold" data-pick="'+i+'" aria-label="'+hint+'" aria-expanded="'+open+'">'+
-     (d.pic?icon(6):'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6l5 5 5-5"/></svg>')+'</button>'+detail+'</div>'
+   const hint=open?'收起':'展开'
+   const glyph='<span class="qicon '+(d.lost?'missing':d.type===4?'file':d.type===2?'link':'')+'">'+(d.lost?'!':icon(d.type))+'</span>'
+   const content=d.files?d.files.join('、'):body(d)
+   const warn=d.lost||d.type===4&&d.tag==='图片文件'&&!d.pic
+   const caption=d.pic?(d.body||d.meta):warn||d.files?d.meta:''
+   const summary=d.pic?pic(d,open?'fullshot':'shot'):'<span class="raw">'+content+'</span>'
+   const fileList=d.files&&open?'<ul>'+d.files.map((name,j)=>'<li class="'+(d.lost?.includes(j)?'warn':'')+'">'+(d.lost?.includes(j)?'失效 · ':'')+'<span>'+folder+'</span>'+name+'</li>').join('')+'</ul>':''
+   const details='<span class="payload">'+(fileList?'':summary)+(caption?'<small class="'+(warn?'warn':'')+'">'+caption+'</small>':'')+'</span>'
+   return '<div class="qrow '+(active?'chosen ':'')+(d.pic?'photo ':'')+(open?'expanded':'')+'">'+
+    '<button class="pick" data-pick="'+i+'" aria-expanded="'+open+'" title="'+hint+'">'+glyph+details+'</button>'+
+    '<time>'+d.time+'</time><button class="fav '+(d.star?'saved':'')+'" data-fav="'+i+'" aria-label="收藏 '+d.name+'" aria-pressed="'+!!d.star+'">'+icon(5)+'</button>'+
+    '<button class="fold" data-pick="'+i+'" aria-label="'+hint+'" aria-expanded="'+open+'"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6l5 5 5-5"/></svg></button>'+
+    (fileList?'<div class="qinline">'+fileList+'</div>':'')+'</div>'
   }).join('')||'<div class="qempty">'+(query?'找不到匹配的记录':'此分类暂无记录')+'<br><button id="reset">查看全部记录</button></div>'
   place.scrollTop=reset?0:scroll
   if(reset&&selected!==shown[0])place.querySelector('.chosen')?.scrollIntoView({block:'nearest'})
-  $('.qfoot span').textContent=shown.length+' 条示例 · ↑ ↓ 选择'
-  $('#peek').innerHTML=(list[selected]?.pic?'大图':expanded===selected?'收起':'展开')+' <kbd>Space</kbd>'
+  $('.qfoot span').textContent='共 '+list.length+' 条'
+  $('#peek').innerHTML=(expanded===selected?'收起':'展开')+' <kbd>Space</kbd>'
   $('#copy').textContent=action(list[selected])
   $('#copy').disabled=$('#peek').disabled=!shown.length
  }
  function preview(){
-  const v=$('.viewer'),d=list[selected];if(!d)return
-  if(!d.pic){
+  if(!list[selected])return
    const place=$('.qbody'),before=$('.pick[data-pick="'+selected+'"]').getBoundingClientRect().top
    expanded=expanded===selected?null:selected
    paint()
@@ -326,15 +345,13 @@ const quickView=(()=>{
     const box=place.getBoundingClientRect(),row=btn.parentElement.getBoundingClientRect()
     place.scrollTop+=Math.min(row.top-box.top,Math.max(0,row.bottom-box.bottom))
    }else btn.scrollIntoView({block:'nearest'})
-   return
-  }
-  v.innerHTML='<div class="vhead"><strong id="vtitle">'+d.name+'</strong><button id="close" aria-label="关闭预览">关闭 ×</button></div><div class="vcontent">'+pic(d,'canvas')+'<p>'+d.meta+'</p>'+(d.body||'')+'</div><div class="vfoot"><button id="zoom">原始大小</button><button class="primary" id="vcopy">'+action(d)+'</button></div>'
-  v.showModal()
  }
  function copy(){
   const d=list[selected];if(!d)return
-  if($('.viewer').open)$('.viewer').close()
-  $('.qfoot span').textContent=d.lost?'已模拟复制原路径':'已模拟复制 · 剪贴板未改动'
+  const button=$('#copy')
+  button.textContent=d.lost?'已模拟复制路径':'已模拟复制'
+  clearTimeout(button.timer)
+  button.timer=setTimeout(()=>button.textContent=action(list[selected]),1200)
  }
  function init(){
   const el=root();if(!el)return
@@ -343,19 +360,11 @@ const quickView=(()=>{
   input.oninput=()=>{query=input.value;paint(true)}
   el.onclick=e=>{
    const b=e.target.closest('button')
-   if(!b){if(e.target===$('.viewer'))e.target.close();return}
+   if(!b)return
    const {pick,fav,filter:f}=b.dataset
    if(f!==undefined){filter=+f;selected=-1;paint(true)}
    if(pick!==undefined){
     selected=+pick
-    if(list[selected].pic){
-     const top=b.closest('.qrow').getBoundingClientRect().top
-     expanded=null
-     paint()
-     const target=$('.chosen .pick')
-     $('.qbody').scrollTop+=target.parentElement.getBoundingClientRect().top-top
-     target.focus({preventScroll:true})
-    }
     preview()
    }
    if(fav!==undefined){list[fav].star=!list[fav].star;paint()}
@@ -364,19 +373,12 @@ const quickView=(()=>{
     case 'grid':grid=!grid;paint(true);break
     case 'reset':filter=0;query=input.value='';paint(true);break
     case 'peek':preview();break
-    case 'close':$('.viewer').close();break
-    case 'vcopy':case 'copy':copy();break
-    case 'zoom':b.textContent=$('.canvas').classList.toggle('zoom')?'适应窗口':'原始大小';break
+    case 'copy':copy();break
    }
   }
  }
  document.addEventListener('keydown',e=>{
   if(!root()||e.isComposing)return
-  if($('.viewer').open){
-   e.stopImmediatePropagation()
-   if(e.key===' '&&!e.repeat&&!e.target.closest('button')){e.preventDefault();$('.viewer').close()}
-   return
-  }
   const input=root().querySelector('input')
   if(e.ctrlKey&&e.key==='f'){e.preventDefault();input.focus();input.select()}
   if(e.key==='Escape'){
