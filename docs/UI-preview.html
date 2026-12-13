@@ -104,6 +104,71 @@
 
 .proto-picker-item{white-space:nowrap}
 .soft .active .text small{white-space:normal;overflow-wrap:anywhere}
+body:has(.quick){background:radial-gradient(ellipse at 18% 10%,#415473,transparent 57%),radial-gradient(ellipse at 85% 83%,#3f455e,transparent 55%),#141c2c}
+#stage:has(.quick){padding:14px 8px 80px}
+.quick,.viewer{--muted:#a7b0bf;--line:#ffffff16;--blue:#8ac1ff;background:#1b1e25;color:#f0f3f9;border:1px solid #ffffff24;box-shadow:0 26px 80px #080b154f,0 4px 14px #080b1538;border-radius:18px;overflow:hidden;color-scheme:dark}
+.quick{width:min(644px,100%);min-width:0;height:min(750px,calc(100dvh - 94px));display:flex;flex-direction:column;animation:open .16s ease-out}
+.quick button,.viewer button{border-radius:7px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 9px;flex:none;white-space:nowrap}
+.quick button:hover,.viewer button:hover{background:#ffffff12}
+.quick button:focus-visible,.viewer button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.qhead,.qbar,.qactions,.qfoot,.vhead,.vfoot,.qleft{display:flex;align-items:center;gap:6px}
+.qhead{padding:10px 14px 7px;gap:10px;color:var(--muted)}
+.qhead>svg{width:21px;height:21px}.qhead input{color:#fff;font-size:16px;min-width:0;padding:0;height:38px}
+.qhead input::placeholder{color:#a9b0c0}
+.qhead button{font-size:12px;background:#ffffff09}.qhead button:before{content:"";width:7px;height:7px;border-radius:100%;background:#68d9a7}.qhead button[aria-pressed=true]:before{background:#ffbc70}
+.qbar{border-bottom:1px solid var(--line);padding:0 12px 10px;justify-content:space-between}
+.qfilters{display:flex;overflow:auto;scrollbar-width:none;gap:2px}
+.qfilters button,.qactions button{font-size:13px;color:#b3bdcd}
+.quick .qfilters button[aria-pressed=true],.quick .qfilters button[aria-pressed=true]:hover{background:#354664;color:#cde5ff}
+.qactions{gap:1px}.qactions button{padding:6px}
+.qbody{overflow:auto;flex:1;min-height:0;padding:6px 10px 12px;scrollbar-width:thin;scrollbar-color:#50596c transparent}
+.qrow{border-radius:10px;display:flex;gap:5px;align-items:center;padding:4px 7px;margin:2px 0;border:1px solid transparent}
+.qrow:hover{background:#ffffff09}.qrow.chosen{background:#283c59;border-color:#5685c085}
+.quick .pick{flex:1;min-width:0;justify-content:flex-start;text-align:left;gap:13px;padding:4px 2px;white-space:normal}
+.quick .pick:hover{background:transparent}
+.qinfo{display:block;min-width:0;flex:1}.qinfo b,.qinfo small,.qinfo em{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.qinfo b{font-weight:550;font-size:14px}.qinfo small{margin-top:2px}.chosen small,.chosen time{color:#bfcee2}
+.qinfo em{font:12px "Segoe UI","Microsoft YaHei UI";color:#a6caff;margin-bottom:3px}
+.qinfo .warn,.warn{color:#ffc17d}.qrow time{font-variant-numeric:tabular-nums}
+.quick .fav{padding:7px;color:#8792a3}.quick .fav.saved{color:#ffca67}.saved svg{fill:currentColor}
+.qicon{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:#ffffff0b;color:#91bfff;flex:none}
+.qicon.file{color:#7cdbb4}.qicon.link{color:#c1a4ff}.qicon.missing{color:#ffbf80}
+.shot{flex:none;display:grid;place-items:center;width:166px;height:96px;border-radius:7px;overflow:hidden;background:#12151d}
+.shot img,.canvas img{width:100%;height:100%;object-fit:contain;min-height:0;min-width:0}
+.checker{background:repeating-conic-gradient(#39404e 0 25%,#2a303b 0 50%) 0/16px 16px}
+.qbody.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(173px,100%),1fr));gap:8px;align-content:start;padding-top:10px}
+.grid .qrow{display:block;position:relative;padding:5px;margin:0;min-width:0;background-color:#ffffff06}
+.grid .chosen{background:#283c59}.grid .pick{width:100%;flex-direction:column;align-items:stretch;gap:7px;padding:0}
+.grid .shot{width:100%;height:142px}.grid .qinfo{padding:0 5px 5px}.grid .fav{position:absolute;top:9px;right:9px;background:#10131cbf;color:white}.grid time,.grid em{display:none}
+.qfoot,.vfoot{border-top:1px solid var(--line);padding:10px 14px;font-size:12px;color:var(--muted);justify-content:space-between}
+.qfoot span,.vhead strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.quick .primary,.viewer .primary{background:#4288ec;color:white;font-weight:550;padding:7px 12px}
+.quick .primary:hover,.viewer .primary:hover{background:#3475d1}
+.quick button:disabled{opacity:.4;cursor:default}
+.viewer{width:min(700px,95vw);max-width:96vw;max-height:88dvh;padding:0;margin:auto}
+.viewer[open]{display:flex;flex-direction:column;animation:open .14s ease-out}
+.viewer::backdrop{background:#080c15aa;backdrop-filter:blur(5px)}
+.vhead{padding:13px 15px;justify-content:space-between;gap:10px}.vhead strong{font-size:15px}
+.vcontent{overflow:auto;padding:16px;background:#13161d;overflow-wrap:anywhere;white-space:pre-wrap;scrollbar-width:thin}
+.canvas{height:min(56vh,480px);overflow:auto;display:grid;place-items:center}
+.canvas.zoom{display:block}.canvas.zoom img{width:auto;height:auto;max-width:none;display:block}
+.vcontent p{margin:8px 0}.vcontent li{padding:7px 0;border-bottom:1px solid var(--line)}
+.vcontent ul{list-style:none;padding:0;margin:0}.vfoot{flex-wrap:wrap}
+.qempty{text-align:center;grid-column:1/-1;color:var(--muted);padding:42px 12px}.qempty button{color:var(--blue)}
+@media(max-width:540px){.qhead kbd,.qrow time,.quick kbd{display:none}.shot{width:110px;height:80px}.quick .pick{gap:8px}.qrow{padding:3px}.qbody{padding:4px 6px}.qfilters button{padding:6px 7px}.qbar{padding:0 6px 8px}.qfoot,.vfoot{padding:8px;gap:2px}.qfoot button{padding:6px}.qbody.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid .shot{height:112px}.qhead input{font-size:14px}}
+@media(max-height:510px){.qhead{padding:3px 12px}.qbar{padding-bottom:4px}.qfoot{padding:5px 10px}#stage:has(.quick){padding:4px 6px 52px}.quick{height:calc(100dvh - 56px)}body:has(.quick) .proto-picker{bottom:7px}}
+@media(prefers-reduced-motion:reduce){.quick,.viewer[open]{animation:none}}
+.quick .qhead button[aria-pressed=true]{color:#ffca80;background:#ffb15c14}
+.shot.tall{position:relative;display:block}
+.shot.tall img{object-fit:cover;object-position:top}
+.shot.tall:after{content:"长图 ↓";position:absolute;bottom:0;right:0;left:0;text-align:right;color:#fff;font-size:11px;padding:15px 6px 3px;background:linear-gradient(transparent,#141a29d9)}
+.qinfo b{font-weight:500}
+.qicon{font-weight:600}
+.quick .pick[aria-pressed=true]{background:transparent}
+.qbody .chosen .fav.saved{color:#ffca67}
+.grid .qrow:not(:has(img)) .qicon{height:142px;width:100%;background:#10131a;color:#ffca80}
+.quick button:not(:disabled):active{transform:scale(.985)}
+@media(prefers-reduced-motion:reduce){.quick button:not(:disabled):active{transform:none}}
 </style>
 <body><main id="stage"></main>
 <nav class="proto-picker" aria-label="Prototype variants">
@@ -129,7 +194,115 @@ const data=[
 const labels=['全部','文本','链接','图片','文件','收藏']
 let tab=0,q='',sel=0,paused=false,visible=[]
 function layout(mode){return '<article class="'+mode+'"><header>'+icon(0)+'剪贴板历史<small></small><button id="pause" aria-label="暂停或恢复"></button></header><label class="search">'+icon(6)+'<input aria-label="搜索" placeholder="搜索剪贴板历史"><kbd>Ctrl F</kbd></label><div class="tabs"></div><div class="panes"><div class="list"></div><aside></aside></div><footer><span role="status" class="status"></span><button class="action">模拟复制 ↵</button></footer></article>'}
-const variants=['soft','split','dense'].map(m=>()=>layout(m))
+const quickView=(()=>{
+ const svg=(w,h,body)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+body+'</svg>')
+ const lake=svg(1920,1080,'<defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#636fa7"/><stop offset=".5" stop-color="#ffb494"/><stop offset="1" stop-color="#4a6389"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#a)"/><circle cx="1210" cy="357" r="112" fill="#ffe8b1"/><path fill="#ad7591" d="M0 600V310L360 450 610 340 1080 568 1510 387 1590 400 1920 300V620Z"/><path fill="#624e7e" d="M0 560V220L550 514 900 602H0M1920 348L1230 562 880 633H1920Z"/><path fill="#283d5c" d="M0 480L410 625 930 690H0M1920 421L1590 628 1130 694H1920Z"/><path fill="#152d46" d="M0 680L680 840 1120 960 1390 1080H0M1920 702L1480 868 1920 845Z"/>'+Array.from({length:21},(_,i)=>'<rect fill="#ffddb1" opacity=".56" x="'+(1110+Math.sin(i*6.7)*87)+'" y="'+(674+i*10)+'" width="'+(100+90*Math.sin(i))+'" height="4"/>').join(''))
+ const report=svg(460,2200,'<rect width="460" height="2200" fill="#fff"/><g font-family="Segoe UI" fill="#263352"><text x="25" y="54" font-size="27">Q4   /   REPORT</text>'+Array.from({length:10},(_,i)=>'<g transform="translate(25 '+(100+i*210)+')"><rect width="408" height="182" rx="14" fill="#edf1fc"/><text x="15" y="32" font-size="19">Week '+(i+1)+'</text>'+Array.from({length:16},(_,j)=>'<rect x="'+(18+23*j)+'" y="'+(100+45*Math.sin(i+j))+'" width="16" height="'+(61-45*Math.sin(i+j))+'" fill="#5369e3"/>').join('')+'</g>').join('')+'</g>')
+ const logo=svg(512,512,'<path d="M64 342L239 68Q256 42 273 68L448 342Q478 390 421 407H92Q38 390 64 342" fill="#66c6ff"/><circle cx="256" cy="282" r="108" fill="#2b50bf"/><circle cx="256" cy="258" r="53" fill="#fff"/>')
+ const wide=svg(2400,320,'<rect width="2400" height="320" fill="#362968"/><path fill="#8860df" d="M500 320Q1300 -200 2200 320Z"/><circle cx="1960" cy="90" r="170" fill="#efb2d2"/><text x="90" y="206" fill="white" font-size="120" font-family="Segoe UI">Studio   /   Spring 2026</text>')
+ const folder='D:/设计项目/冬季发布会/交付/'
+ const list=[
+ {type:3,name:'山湖暮色',meta:'1920 × 1080 · 1.8 MB',tag:'截图',pic:lake,time:'刚刚',star:true},
+ {type:1,name:'明天 10:30 评审，记得带上第二版交互稿。',time:'1 分钟'},
+ {type:2,name:'Qt Quick Controls',body:'https://doc.qt.io/qt-6/qtquickcontrols-index.html',time:'3 分钟'},
+ {type:4,name:'产品说明、报价及设计稿',files:['产品说明.pdf','报价清单.xlsx','封面设计.fig','品牌规范.pdf'],meta:'4 个文件 · 16.3 MB',time:'6 分钟',star:true},
+ {type:4,name:'应用图标.png',tag:'图片文件',pic:logo,alpha:true,meta:'512 × 512 · 82 KB',body:folder+'应用图标.png',time:'8 分钟'},
+ {type:1,name:'构建命令',body:'cmake --build build/release --parallel 6\nctest --test-dir build/release --output-on-failure',time:'12 分钟'},
+ {type:4,name:'需求评审资料',files:['新版需求.docx','竞品分析.xlsx','产品原型.fig'],lost:[1],meta:'3 个文件 · 1 个失效',time:'16 分钟'},
+ {type:3,name:'每周数据报告',tag:'长截图',pic:report,meta:'460 × 2200 · 318 KB',time:'24 分钟'},
+ {type:4,name:'年终总结（最终版）.pptx',body:'G:/临时文件/年终总结（最终版）.pptx',lost:[0],meta:'原文件已移动或删除',time:'昨天'},
+ {type:4,name:'发布会物料',body:folder+'发布会物料/',tag:'文件夹',time:'昨天'},
+ {type:3,name:'春季横幅',tag:'宽幅截图',meta:'2400 × 320 · 624 KB',pic:wide,time:'昨天'},
+ {type:4,name:'2026 年度视觉识别系统及多语言版式规范（简体、繁体、日语、English）最终交付版.pdf',body:folder+'视觉规范/历史归档/客户确认稿/2026 年度视觉识别系统及多语言版式规范（简体、繁体、日语、English）最终交付版.pdf',time:'昨天'},
+ {type:1,name:'迭代计划 · 下周',body:'周一｜确认信息架构，整理用户反馈。\n周三｜检查多屏和超长文本下的交互。\n周五｜提交无障碍验收记录，归档设计稿。\n\n负责人：设计与开发小组 📎',time:'周一'},
+ {type:4,name:'导出图集',files:Array.from({length:256},(_,i)=>'镜头-'+String(i+1).padStart(3,'0')+'.webp'),meta:'256 个文件 · 862 MB',time:'周一'},
+ {type:4,name:'参考图.png',tag:'图片文件',body:folder+'参考图.png',meta:'预览不可用 · 仍可复制文件',time:'周日'}
+ ]
+ const body=d=>d.files?d.files.map(x=>folder+x).join('\n'):d.body||d.name
+ const root=()=>$('.quick')
+ let filter=0,selected=0,shown=[],query='',grid=false
+ const layout=()=>'<section class="quick" aria-label="速选剪贴板"><div class="qhead">'+icon(6)+'<input type="search" aria-label="搜索" placeholder="搜索文本、图片或文件名"><kbd>Ctrl F</kbd><button id="qpause"></button></div><div class="qbar"><div class="qfilters"></div><div class="qactions"></div></div><div class="qbody"></div><div class="qfoot"><span role="status"></span><div class="qleft"><button id="peek">预览 <kbd>Space</kbd></button><button class="primary" id="copy"></button></div></div><dialog class="viewer" aria-labelledby="vtitle"></dialog></section>'
+ const pic=(d,cls)=>'<span class="'+cls+(d.pic===report&&cls==='shot'?' tall':'')+(d.alpha?' checker':'')+'"><img alt="'+d.name+'" src="'+d.pic+'"></span>'
+ const action=d=>d?.lost?'模拟复制路径':'模拟复制'
+ function paint(reset=false){
+  if(!root())return
+  const place=$('.qbody'),gallery=filter===3&&grid
+  shown=list.map((_,i)=>i).filter(i=>{
+   const d=list[i]
+   return (!filter||(filter===5?d.star:filter===3?d.pic||d.tag==='图片文件':d.type===filter))&&[d.name,d.meta,d.tag,body(d),d.lost?'失效':'',labels[d.type]].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  })
+  if(!shown.includes(selected))selected=shown[0]
+  $('#qpause').textContent=paused?'已暂停':'监听中'
+  $('#qpause').setAttribute('aria-pressed',paused)
+  $('.qfilters').innerHTML=labels.map((name,i)=>'<button data-filter="'+i+'" aria-pressed="'+(i===filter)+'">'+name+'</button>').join('')
+  $('.qactions').innerHTML=filter===3?'<button id="grid" aria-label="切换图片网格" aria-pressed="'+grid+'">'+(grid?'列表':'网格')+'</button>':''
+  place.classList.toggle('grid',gallery)
+  const scroll=place.scrollTop
+  place.innerHTML=shown.map(i=>{
+   const d=list[i],active=i===selected
+   const thumb=d.pic?pic(d,'shot'):'<span class="qicon '+(d.lost?'missing':d.type===4?'file':d.type===2?'link':'')+'">'+(d.lost?'!':icon(d.type))+'</span>'
+   return '<div class="qrow '+(active?'chosen':'')+'"><button class="pick" data-pick="'+i+'" aria-pressed="'+active+'" title="单击选中，再次单击预览">'+thumb+'<span class="qinfo">'+(d.tag?'<em>'+d.tag+'</em>':'')+'<b>'+d.name+'</b>'+(d.meta||d.body?'<small class="'+(d.lost?'warn':'')+'">'+(d.meta||d.body)+'</small>':'')+'</span></button><time>'+d.time+'</time><button class="fav '+(d.star?'saved':'')+'" data-fav="'+i+'" aria-label="收藏 '+d.name+'" aria-pressed="'+!!d.star+'">'+icon(5)+'</button></div>'
+  }).join('')||'<div class="qempty">'+(query?'找不到匹配的记录':'此分类暂无记录')+'<br><button id="reset">查看全部记录</button></div>'
+  place.scrollTop=reset?0:scroll
+  if(reset&&selected!==shown[0])place.querySelector('.chosen')?.scrollIntoView({block:'nearest'})
+  $('.qfoot span').textContent=shown.length+' 条示例 · ↑ ↓ 选择'
+  $('#copy').textContent=action(list[selected])
+  $('#copy').disabled=$('#peek').disabled=!shown.length
+ }
+ function preview(){
+  const v=$('.viewer'),d=list[selected];if(!d)return
+  v.innerHTML='<div class="vhead"><strong id="vtitle">'+d.name+'</strong><button id="close" aria-label="关闭预览">关闭 ×</button></div><div class="vcontent">'+(d.pic?pic(d,'canvas'):'')+(d.meta?'<p class="'+(d.lost?'warn':'')+'">'+d.meta+'</p>':'')+(d.files?'<ul>'+d.files.map((f,i)=>'<li class="'+(d.lost?.includes(i)?'warn':'')+'">'+(d.lost?.includes(i)?'失效 · ':'')+folder+f+'</li>').join('')+'</ul>':d.body||!d.pic?body(d):'')+'</div><div class="vfoot">'+(d.pic?'<button id="zoom">原始大小</button>':'<span>'+labels[d.type]+'</span>')+'<button class="primary" id="vcopy">'+action(d)+'</button></div>'
+  v.showModal()
+ }
+ function copy(){
+  const d=list[selected];if(!d)return
+  if($('.viewer').open)$('.viewer').close()
+  $('.qfoot span').textContent=d.lost?'已模拟复制原路径':'已模拟复制 · 剪贴板未改动'
+ }
+ function init(){
+  const el=root();if(!el)return
+  const input=el.querySelector('input')
+  input.value=query;paint(true)
+  input.oninput=()=>{query=input.value;paint(true)}
+  el.onclick=e=>{
+   const b=e.target.closest('button')
+   if(!b){if(e.target===$('.viewer'))e.target.close();return}
+   const {pick,fav,filter:f}=b.dataset
+   if(f!==undefined){filter=+f;selected=-1;paint(true)}
+   if(pick!==undefined){if(selected===+pick)preview();else{selected=+pick;paint()}}
+   if(fav!==undefined){list[fav].star=!list[fav].star;paint()}
+   switch(b.id){
+    case 'qpause':paused=!paused;paint();break
+    case 'grid':grid=!grid;paint(true);break
+    case 'reset':filter=0;query=input.value='';paint(true);break
+    case 'peek':preview();break
+    case 'close':$('.viewer').close();break
+    case 'vcopy':case 'copy':copy();break
+    case 'zoom':b.textContent=$('.canvas').classList.toggle('zoom')?'适应窗口':'原始大小';break
+   }
+  }
+ }
+ document.addEventListener('keydown',e=>{
+  if(!root()||e.isComposing)return
+  if($('.viewer').open){
+   e.stopImmediatePropagation()
+   if(e.key===' '&&!e.repeat&&!e.target.closest('button')){e.preventDefault();$('.viewer').close()}
+   return
+  }
+  const input=root().querySelector('input')
+  if(e.ctrlKey&&e.key==='f'){e.preventDefault();input.focus();input.select()}
+  if(e.key==='Escape'){query=input.value='';input.blur();paint(true)}
+  if(e.key===' '&&e.target!==input&&!e.repeat&&(!e.target.closest('button')||e.target.closest('.proto-picker'))){e.preventDefault();preview()}
+  if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();copy()}
+  if(['ArrowDown','ArrowUp'].includes(e.key)&&shown.length){
+   e.preventDefault();selected=shown[(shown.indexOf(selected)+(e.key==='ArrowUp'?-1:1)+shown.length)%shown.length]
+   document.activeElement.blur();paint();$('.chosen').scrollIntoView({block:'nearest'})
+  }
+ },true)
+ return {layout,init}
+})()
+
+const variants=[()=>layout('soft'),()=>layout('split'),quickView.layout]
 const $=s=>document.querySelector(s)
 function render(){
  const a=$('article');if(!a)return
@@ -146,9 +319,9 @@ function render(){
  $('aside').innerHTML=data[sel]?'<small>内容预览</small><h2>'+data[sel][1]+'</h2>'+detail(data[sel]):''
  $('.status').textContent=visible.length+' 条示例  ·  ↑ ↓ 选择';$('.action').disabled=!data[sel]
 }
-const mountObserver=new MutationObserver(()=>{if($('article')){$('input').value=q;render()}})
+const mountObserver=new MutationObserver(()=>{if($('article')){$('input').value=q;render()}else quickView.init()})
 mountObserver.observe($('#stage'),{childList:true})
-document.addEventListener('input',e=>{q=e.target.value;render()})
+document.addEventListener('input',e=>{if($('article')){q=e.target.value;render()}})
 document.addEventListener('click',e=>{
  const b=e.target.closest('article button');if(!b)return
  if(b.classList.contains('action')){$('.status').textContent='已模拟复制 · 未写入系统剪贴板';return}
@@ -159,6 +332,7 @@ document.addEventListener('click',e=>{
  render()
 })
 document.addEventListener('keydown',e=>{
+ if(!document.querySelector('article'))return
  if(e.ctrlKey&&e.key==='f'){e.preventDefault();$('input').focus()}
  if(e.key==='Escape'){$('input').blur();q=$('input').value='';render()}
  if(e.key==='Enter'&&!e.target.closest('button'))$('.action').click()
@@ -214,7 +388,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
-setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 2);
 // Enable the slide only after first paint, so load doesn't animate.
 requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
 
