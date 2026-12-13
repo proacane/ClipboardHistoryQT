@@ -49,9 +49,6 @@ Item {
         transformOrigin: Item.TopLeft
         scale: vecIcon.width / 24.0
         preferredRendererType: Shape.CurveRenderer
-        layer.enabled: true
-        layer.smooth: true
-        layer.textureSize: Qt.size(48, 48)
         ShapePath {
             strokeColor: vecIcon.iconColor
             strokeWidth: vecIcon.strokeWidth
