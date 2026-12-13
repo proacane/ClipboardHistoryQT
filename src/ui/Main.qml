@@ -20,7 +20,7 @@ ApplicationWindow {
     title: "剪切板历史"
     font.family: "Microsoft YaHei UI"
     font.pixelSize: 13
-    color: page
+    color: "transparent"
     palette.window: window.page
     palette.windowText: window.textMain
     palette.base: window.inputSurface
@@ -42,7 +42,6 @@ ApplicationWindow {
     onActiveChanged: {
         if (!active && window.autoHideOnBlur && !window.alwaysOnTop
                 && Qt.platform.os === "windows" && windowsPlatform.trayAvailable
-                && !window.settingsPageVisible
                 && !hotkeyErrorDialog.visible && !closeChoiceDialog.visible
                 && !importThemeNameDialog.visible && !entryContextMenu.visible && !noteEditorDialog.visible
                 && !(deleteDialogLoader.item && deleteDialogLoader.item.visible)
@@ -261,7 +260,16 @@ ApplicationWindow {
         window.pendingStorageDirectory = appPaths.pendingDataDirectory.length > 0
                 ? appPaths.pendingDataDirectory : appPaths.currentDataDirectory
         window.storageError = ""
+        if (!settingsWindow.initialPositionSet) {
+            settingsWindow.x = Math.round(window.x + (window.width - settingsWindow.width) / 2)
+            settingsWindow.y = Math.round(window.y + (window.height - settingsWindow.height) / 2)
+            settingsWindow.initialPositionSet = true
+        }
         window.settingsPageVisible = true
+        if (Qt.platform.os === "windows" && windowsPlatform.trayAvailable)
+            windowsPlatform.hideToTray()
+        settingsWindow.raise()
+        settingsWindow.requestActivate()
     }
 
     function openClearDialog() {
@@ -565,7 +573,7 @@ ApplicationWindow {
         hotkeyErrorDialog.recoveryDetail = detail
         // Startup may hide the window after tray initialization; open after that completes.
         Qt.callLater(function() {
-            if (!window.visible && Qt.platform.os === "windows")
+            if (!window.visible && !window.settingsPageVisible && Qt.platform.os === "windows")
                 windowsPlatform.showWindow()
             hotkeyErrorDialog.open()
         })
@@ -905,6 +913,7 @@ ApplicationWindow {
         property var targetEntryId: 0
         property string targetKind: ""
         property string targetText: ""
+        property url targetImageUrl: ""
         property string targetNote: ""
         property bool targetFavorite: false
         property bool targetCanExpand: false
@@ -963,6 +972,15 @@ ApplicationWindow {
             }
         }
         ContextMenuItem {
+            text: "用默认软件打开图片"
+            visible: entryContextMenu.targetKind === "图片" && Qt.platform.os === "windows"
+            height: visible ? implicitHeight : 0
+            onTriggered: {
+                if (!windowsPlatform.openImageInDefaultApp(entryContextMenu.targetImageUrl))
+                    window.showStatusMessage("图片文件不存在或无法打开。")
+            }
+        }
+        ContextMenuItem {
             text: "在资源管理器中显示"
             visible: entryContextMenu.targetKind === "文件" && !entryContextMenu.targetSourceMissing && Qt.platform.os === "windows"
             height: visible ? implicitHeight : 0
@@ -1000,260 +1018,28 @@ ApplicationWindow {
     }
 
     Rectangle {
+        z: -1
+        anchors.fill: parent
+        radius: 14
+        color: window.page
+    }
+
+    Rectangle {
         z: 10
         anchors.fill: parent
         color: "transparent"
         border.color: window.line
         border.width: 1
-    }
-
-    Rectangle {
-        id: headerBar
-        z: 2
-        x: contentArea.x
-        y: contentArea.y
-        width: contentArea.width
-        visible: window.settingsPageVisible
-        height: visible ? 46 : 0
-        color: window.sidebarSurface
-        Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: window.line }
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 14
-            anchors.rightMargin: 10
-            spacing: 4
-
-            Rectangle {
-                Layout.preferredWidth: 26
-                Layout.preferredHeight: 26
-                radius: 7
-                color: "transparent"
-                clip: true
-                Image {
-                    anchors.fill: parent
-                    source: "qrc:/icons/app-icon.png"
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                }
-                Accessible.role: Accessible.Graphic
-                Accessible.name: "剪贴板历史应用图标"
-            }
-
-            Text {
-                Layout.leftMargin: 4
-                text: window.settingsPageVisible ? "偏好设置" : "剪贴板历史"
-                color: window.textMain
-                font.pixelSize: 14
-                font.weight: Font.DemiBold
-                Accessible.role: Accessible.Heading
-            }
-
-            Rectangle {
-                visible: clipboardCapture.paused
-                Layout.leftMargin: 4
-                implicitWidth: pausedChipText.implicitWidth + 12
-                implicitHeight: 20
-                radius: 10
-                color: Qt.rgba(window.favoriteColor.r, window.favoriteColor.g, window.favoriteColor.b, 0.16)
-                Text {
-                    id: pausedChipText
-                    anchors.centerIn: parent
-                    text: "已暂停"
-                    color: window.favoriteColor
-                    font.pixelSize: 10
-                    font.weight: Font.Medium
-                }
-            }
-
-            Item { Layout.fillWidth: true }
-
-            ToolButton {
-                id: pauseCaptureButton
-                implicitWidth: 30
-                implicitHeight: 30
-                checkable: true
-                checked: clipboardCapture.paused
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: clipboardCapture.paused ? "恢复剪贴板监听" : "暂停剪贴板监听"
-                Accessible.name: clipboardCapture.paused ? "恢复剪贴板监听" : "暂停剪贴板监听"
-                contentItem: Item {
-                    VectorIcon {
-                        anchors.centerIn: parent
-                        iconName: clipboardCapture.paused ? "play" : "pause"
-                        iconSize: 14
-                        iconColor: clipboardCapture.paused ? window.favoriteColor
-                                   : (pauseCaptureButton.hovered ? window.textMain : window.textMuted)
-                        filled: clipboardCapture.paused
-                    }
-                }
-                background: Rectangle {
-                    radius: 7
-                    color: clipboardCapture.paused
-                           ? Qt.rgba(window.favoriteColor.r, window.favoriteColor.g, window.favoriteColor.b, 0.14)
-                           : (pauseCaptureButton.hovered ? window.tileSurface : "transparent")
-                }
-                onClicked: {
-                    clipboardCapture.togglePaused()
-                    window.showStatusMessage(clipboardCapture.paused ? "已暂停剪贴板监听。" : "已恢复剪贴板监听。")
-                }
-            }
-
-            ToolButton {
-                id: pinWindowButton
-                implicitWidth: 30
-                implicitHeight: 30
-                checkable: true
-                checked: window.alwaysOnTop
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: window.alwaysOnTop ? "取消窗口置顶" : "窗口置顶"
-                Accessible.name: window.alwaysOnTop ? "取消窗口置顶" : "窗口置顶"
-                contentItem: Item {
-                    VectorIcon {
-                        anchors.centerIn: parent
-                        iconName: "pin"
-                        iconSize: 14
-                        iconColor: window.alwaysOnTop ? window.accent
-                                   : (pinWindowButton.hovered ? window.textMain : window.textMuted)
-                    }
-                }
-                background: Rectangle {
-                    radius: 7
-                    color: window.alwaysOnTop ? window.selectedRow :
-                           pinWindowButton.hovered ? window.tileSurface : "transparent"
-                }
-                onClicked: {
-                    const onTop = !window.alwaysOnTop
-                    appSettings.alwaysOnTop = onTop
-                    if (window.alwaysOnTop !== onTop)
-                        return
-                    window.showStatusMessage(window.alwaysOnTop ? "窗口已置顶。" : "已取消窗口置顶。")
-                }
-            }
-
-            ToolButton {
-                id: historyNavButton
-                implicitWidth: 30
-                implicitHeight: 30
-                checkable: true
-                checked: !window.settingsPageVisible
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: "历史列表"
-                Accessible.name: "历史列表"
-                contentItem: Item {
-                    VectorIcon {
-                        anchors.centerIn: parent
-                        iconName: "history"
-                        iconSize: 15
-                        iconColor: historyNavButton.checked ? window.accent
-                                   : (historyNavButton.hovered ? window.textMain : window.textMuted)
-                    }
-                }
-                background: Rectangle {
-                    radius: 7
-                    color: historyNavButton.checked ? window.selectedRow :
-                           historyNavButton.hovered ? window.tileSurface : "transparent"
-                }
-                onClicked: window.settingsPageVisible = false
-            }
-
-            ToolButton {
-                id: settingsButton
-                objectName: "settingsButton"
-                implicitWidth: 30
-                implicitHeight: 30
-                checkable: true
-                checked: window.settingsPageVisible
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: "偏好设置 (Ctrl+,)"
-                Accessible.name: "偏好设置"
-                contentItem: Item {
-                    VectorIcon {
-                        anchors.centerIn: parent
-                        iconName: "settings"
-                        iconSize: 15
-                        iconColor: settingsButton.checked ? window.accent
-                                   : (settingsButton.hovered ? window.textMain : window.textMuted)
-                    }
-                }
-                background: Rectangle {
-                    radius: 7
-                    color: settingsButton.checked ? window.selectedRow :
-                           settingsButton.hovered ? window.tileSurface : "transparent"
-                }
-                onClicked: window.openSettings()
-            }
-
-            ToolButton {
-                id: headerHotkeyBadge
-                visible: Qt.platform.os === "windows" && !window.compactLayout
-                Layout.leftMargin: 4
-                implicitWidth: headerHotkeyText.implicitWidth + 14
-                implicitHeight: 24
-                padding: 0
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: "点击修改全局快捷键"
-                Accessible.name: "全局快捷键 " + headerHotkeyText.text + "，点击修改"
-                contentItem: Text {
-                    id: headerHotkeyText
-                    text: windowsPlatform.globalHotkey.length > 0 ? windowsPlatform.globalHotkey : "未设置快捷键"
-                    color: headerHotkeyBadge.hovered ? window.accent : window.textMuted
-                    font.family: "Consolas"
-                    font.pixelSize: 11
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                background: Rectangle {
-                    radius: 6
-                    color: headerHotkeyBadge.hovered ? window.selectedRow : window.tagSurface
-                }
-                onClicked: window.openHotkeySettings()
-            }
-
-            ToolButton {
-                id: topCloseButton
-                Layout.leftMargin: 2
-                implicitWidth: 30
-                implicitHeight: 30
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: "关闭窗口"
-                Accessible.name: "关闭剪贴板历史"
-                contentItem: Item {
-                    VectorIcon {
-                        anchors.centerIn: parent
-                        iconName: "close"
-                        iconSize: 14
-                        iconColor: topCloseButton.hovered ? window.dangerColor : window.textMuted
-                    }
-                }
-                background: Rectangle {
-                    radius: 7
-                    color: topCloseButton.hovered ? window.dangerSurface : "transparent"
-                }
-                onClicked: window.requestClose()
-            }
-        }
-
-        DragHandler {
-            target: null
-            onActiveChanged: if (active) window.startSystemMove()
-        }
+        radius: 14
     }
 
     ColumnLayout {
         id: historyPage
         x: contentArea.x
-        y: contentArea.y + headerBar.height
+        y: contentArea.y
         width: contentArea.width
-        height: contentArea.height - headerBar.height
+        height: contentArea.height
         spacing: 0
-        visible: !window.settingsPageVisible
 
         MouseArea {
             Layout.fillWidth: true
@@ -1659,6 +1445,7 @@ ApplicationWindow {
                     entryContextMenu.targetEntryId = entryId
                     entryContextMenu.targetKind = kind
                     entryContextMenu.targetText = clipText
+                    entryContextMenu.targetImageUrl = imageUrl
                     entryContextMenu.targetNote = note
                     entryContextMenu.targetFavorite = favorite
                     entryContextMenu.targetCanExpand = canExpand
@@ -2195,6 +1982,21 @@ ApplicationWindow {
             color: window.sidebarSurface
             border.color: window.line
             border.width: 1
+            radius: 14
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                height: 14
+                color: window.sidebarSurface
+            }
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                height: 1
+                color: window.line
+            }
 
             RowLayout {
                 anchors.fill: parent
@@ -2222,10 +2024,11 @@ ApplicationWindow {
 
     Dialog {
         id: hotkeyErrorDialog
+        parent: window.settingsPageVisible ? settingsWindow.contentItem : window.contentItem
         property string failedSequence: ""
         property string failureReason: ""
         property string recoveryDetail: ""
-        width: Math.min(window.width - 48, 480)
+        width: Math.min((window.settingsPageVisible ? settingsWindow.width : window.width) - 48, 480)
         anchors.centerIn: parent
         modal: true
         focus: true
@@ -2288,6 +2091,7 @@ ApplicationWindow {
 
     FileDialog {
         id: legacyDatabaseDialog
+        parentWindow: settingsWindow
         title: "选择旧版数据库"
         fileMode: FileDialog.OpenFile
         nameFilters: ["SQLite 数据库 (*.db *.sqlite *.sqlite3)", "所有文件 (*)"]
@@ -2300,6 +2104,7 @@ ApplicationWindow {
 
     FileDialog {
         id: customThemeFileDialog
+        parentWindow: settingsWindow
         title: "导入自定义主题"
         fileMode: FileDialog.OpenFile
         nameFilters: ["JSON 主题文件 (*.json)"]
@@ -2502,8 +2307,9 @@ ApplicationWindow {
 
     Dialog {
         id: importThemeNameDialog
+        parent: settingsWindow.contentItem
         title: "命名导入主题"
-        width: Math.min(window.width - 48, 440)
+        width: Math.min(settingsWindow.width - 48, 440)
         anchors.centerIn: parent
         modal: true
         property string suggestedName: ""
@@ -2573,6 +2379,7 @@ ApplicationWindow {
 
     FolderDialog {
         id: storageFolderDialog
+        parentWindow: settingsWindow
         title: "选择数据存储文件夹"
         currentFolder: appPaths.currentDataDirectoryUrl
         onAccepted: {
@@ -2586,6 +2393,7 @@ ApplicationWindow {
 
     FolderDialog {
         id: backupFolderDialog
+        parentWindow: settingsWindow
         title: "选择备份保存位置"
         onAccepted: {
             window.storageError = "正在生成备份，请稍候…"
@@ -2601,6 +2409,7 @@ ApplicationWindow {
 
     FolderDialog {
         id: restoreFolderDialog
+        parentWindow: settingsWindow
         title: "选择包含校验清单的备份文件夹"
         onAccepted: {
             restoreConfirmDialog.backupFolder = selectedFolder
@@ -2610,9 +2419,9 @@ ApplicationWindow {
 
     Dialog {
         id: restoreConfirmDialog
-        parent: window.contentItem
+        parent: settingsWindow.contentItem
         anchors.centerIn: parent
-        width: Math.min(window.width - 48, 440)
+        width: Math.min(settingsWindow.width - 48, 440)
         modal: true
         title: "从备份恢复？"
         property url backupFolder
@@ -2713,8 +2522,8 @@ ApplicationWindow {
         active: false
         sourceComponent: Dialog {
         id: clearDialog
-        parent: window.contentItem
-        width: Math.min(window.width - 48, 440)
+        parent: settingsWindow.contentItem
+        width: Math.min(settingsWindow.width - 48, 440)
         anchors.centerIn: parent
         modal: true
         title: "清空全部历史记录？"
@@ -2760,8 +2569,8 @@ ApplicationWindow {
         active: false
         sourceComponent: Dialog {
         id: importDialog
-        parent: window.contentItem
-        width: Math.min(window.width - 48, 460)
+        parent: settingsWindow.contentItem
+        width: Math.min(settingsWindow.width - 48, 460)
         anchors.centerIn: parent
         modal: true
         title: "导入旧版历史？"
@@ -2869,12 +2678,88 @@ ApplicationWindow {
     MouseArea { z: 1; enabled: !window.resolutionLocked; anchors.right: parent.right; anchors.top: parent.top; width: 10; height: 10; cursorShape: Qt.SizeBDiagCursor; onPressed: window.startSystemResize(Qt.RightEdge | Qt.TopEdge) }
     MouseArea { z: 1; enabled: !window.resolutionLocked; anchors.left: parent.left; anchors.bottom: parent.bottom; width: 10; height: 10; cursorShape: Qt.SizeBDiagCursor; onPressed: window.startSystemResize(Qt.LeftEdge | Qt.BottomEdge) }
     MouseArea { z: 1; enabled: !window.resolutionLocked; anchors.right: parent.right; anchors.bottom: parent.bottom; width: 10; height: 10; cursorShape: Qt.SizeFDiagCursor; onPressed: window.startSystemResize(Qt.RightEdge | Qt.BottomEdge) }
-    Text {
-        anchors.centerIn: parent
-        visible: window.settingsPageVisible && settingsPageLoader.status === Loader.Loading
-        text: "正在加载设置…"
-        color: window.textMuted
-    }
+    Window {
+        id: settingsWindow
+        objectName: "settingsWindow"
+        property bool initialPositionSet: false
+        title: "剪贴板历史 · 偏好设置"
+        width: 700
+        height: 740
+        minimumWidth: 540
+        minimumHeight: 460
+        color: window.page
+        flags: Qt.Window
+        transientParent: null
+        visible: window.settingsPageVisible
+        onClosing: function(close) {
+            close.accepted = false
+            window.settingsPageVisible = false
+        }
+        Shortcut {
+            sequence: "Escape"
+            onActivated: window.settingsPageVisible = false
+        }
+        Shortcut {
+            sequence: "Ctrl+,"
+            onActivated: window.settingsPageVisible = false
+        }
+        Rectangle {
+            id: settingsHeader
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 72
+            color: window.surface
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: window.line
+            }
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 22
+                anchors.rightMargin: 22
+                spacing: 12
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Text {
+                        text: "偏好设置"
+                        color: window.textMain
+                        font.pixelSize: 18
+                        font.weight: Font.DemiBold
+                        Accessible.role: Accessible.Heading
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: window.historyMessage.length > 0 ? window.historyMessage : "更改后自动保存"
+                        color: window.historyMessage.length > 0 ? window.accent : window.textMuted
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                    }
+                }
+                SettingsActionButton {
+                    themeTokens: window
+                    text: "打开历史"
+                    implicitWidth: 90
+                    Accessible.name: "关闭设置并打开历史窗口"
+                    onClicked: {
+                        window.settingsPageVisible = false
+                        if (Qt.platform.os === "windows")
+                            windowsPlatform.showWindow()
+                        else
+                            window.show()
+                    }
+                }
+            }
+        }
+        Text {
+            anchors.centerIn: settingsPageLoader
+            visible: settingsPageLoader.status === Loader.Loading
+            text: "正在加载设置…"
+            color: window.textMuted
+        }
 
     Loader {
         id: settingsPageLoader
@@ -2883,11 +2768,10 @@ ApplicationWindow {
         onLoaded: {
             if (window.pendingHotkeySettings) Qt.callLater(item.focusHotkeySettings)
         }
-        x: contentArea.x
-        y: contentArea.y + headerBar.height
-        width: contentArea.width
-        height: contentArea.height - headerBar.height
-        visible: window.settingsPageVisible
+        anchors.top: settingsHeader.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
         sourceComponent: Item {
         id: settingsPage
         property alias hotkeyControl: hotkeyCaptureButton
@@ -2938,10 +2822,10 @@ ApplicationWindow {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 3
-                        Text { text: "关闭按钮行为"; color: window.textMain; font.pixelSize: 12; font.weight: Font.Medium }
+                        Text { text: "关闭历史窗口时"; color: window.textMain; font.pixelSize: 12; font.weight: Font.Medium }
                         Text {
                             Layout.fillWidth: true
-                            text: "选择保存到托盘后，窗口关闭时仍会在后台监听。"
+                            text: "选择隐藏到托盘后，程序会继续在后台监听。"
                             color: window.textMuted
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
@@ -4158,6 +4042,7 @@ ApplicationWindow {
     }
     }
 
+    }
     }
 
 }

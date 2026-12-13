@@ -10,6 +10,7 @@
 
 class QLocalSocket;
 class QWindow;
+class QUrl;
 
 namespace ClipboardHistory::Platform::Windows {
 
@@ -43,6 +44,7 @@ public:
     Q_INVOKABLE void toggleWindow();
     Q_INVOKABLE void quit();
     Q_INVOKABLE bool openExternalLink(const QString &url);
+    Q_INVOKABLE bool openImageInDefaultApp(const QUrl &imageUrl);
     Q_INVOKABLE bool revealFileInExplorer(const QString &filePath);
     Q_INVOKABLE bool copyPlainText(const QString &text);
     void processTrayMessage(quintptr message, quintptr data);

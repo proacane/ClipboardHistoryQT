@@ -500,6 +500,19 @@ bool WindowsPlatformController::openExternalLink(const QString &urlText)
     return result > 32;
 }
 
+bool WindowsPlatformController::openImageInDefaultApp(const QUrl &imageUrl)
+{
+    if (!imageUrl.isLocalFile())
+        return false;
+    const QFileInfo image(imageUrl.toLocalFile());
+    if (!image.isFile() || image.suffix().compare(QStringLiteral("png"), Qt::CaseInsensitive) != 0)
+        return false;
+    const std::wstring path = QDir::toNativeSeparators(image.absoluteFilePath()).toStdWString();
+    const auto result = reinterpret_cast<qintptr>(
+        ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+    return result > 32;
+}
+
 bool WindowsPlatformController::revealFileInExplorer(const QString &filePath)
 {
     QString target;
