@@ -27,9 +27,11 @@ public:
  QImage requestImage(const QString &id, QSize *size, const QSize &requestedSize) override {
   if(size) *size={};
   const auto separator=id.indexOf('/'); bool ok=false;
-  const int height=id.sliced(separator+1).toInt(&ok), width=requestedSize.width();
+  const bool glass = id.endsWith(QStringLiteral("/glass"));
+  int height = glass ? 87 : id.sliced(separator+1).toInt(&ok);
+  const int width = requestedSize.width();
   const auto reference=id.left(separator);
-  if(separator<0 || !ok || height<=0 || height>2048 || width<=0 || width>2048
+  if(separator<0 || (!glass && !ok) || height<=0 || height>2048 || width<=0 || width>2048
      || !Core::ImageStore::isValidReference(reference)) return {};
   QMutexLocker lock(&mutex_);
   QFileInfo source(QDir(images_).filePath(reference+QStringLiteral(".png")));
@@ -38,6 +40,8 @@ public:
   if(original.isEmpty()) return {};
   const qint64 scaledHeight=qMax(qint64(1),qRound64(qreal(width)*original.height()/original.width()));
   if(scaledHeight>std::numeric_limits<int>::max()) return {};
+  // Keep one extra scanline so QML can distinguish cropped and fully visible images.
+  if (glass && scaledHeight > width * 2) height = 97;
   const QSize expected(width,int(qMin(qint64(height),scaledHeight)));
   const auto key=QString::fromLatin1(QCryptographicHash::hash(
     (id+QStringLiteral("/%1/%2/%3/v1").arg(width).arg(source.size()).arg(source.lastModified().toMSecsSinceEpoch())).toUtf8(),QCryptographicHash::Sha256).toHex());

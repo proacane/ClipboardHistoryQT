@@ -78,6 +78,8 @@ ApplicationWindow {
     property bool hotkeyCaptureActive: false
     property string legacyDatabasePath: ""
     property var expandedEntryId: 0
+    property string imageMetadata: ""
+    onExpandedEntryIdChanged: imageMetadata = ""
     property string expandedEntryText: ""
     property bool expandedEntryLoadFailed: false
     readonly property int windowSizeWidth: appSettings.windowSizeWidth
@@ -238,15 +240,52 @@ ApplicationWindow {
         window.expandedEntryLoadFailed = false
         if (kind !== "图片")
             historyModel.loadEntry(entryId)
+        Qt.callLater(function() {
+            if (window.expandedEntryId === entryId && clipList.currentItem && clipList.currentItem.entryId === entryId)
+                clipList.positionViewAtIndex(clipList.currentIndex, ListView.Contain)
+        })
     }
 
     function copySucceeded(message) {
         const copyOnly = window.suppressNextAutoPaste
         window.suppressNextAutoPaste = false
-        window.showStatusMessage(copyOnly ? "已仅复制到剪贴板。" : message)
+        if (appSettings.copyToast) {
+            copyNotice.message = copyOnly ? "已仅复制到剪贴板。" : message
+            copyNotice.show()
+            noticeTimer.restart()
+        }
         if (!copyOnly && Qt.platform.os === "windows" && appSettings.autoPasteIntoPreviousWindow
                 && !windowsPlatform.pasteToPreviousWindow())
+        {
+            copyNotice.hide()
             window.showStatusMessage("已复制到剪贴板，但未能自动粘贴。")
+        }
+    }
+
+    Window {
+        id: copyNotice
+        property string message
+        transientParent: null
+        flags: Qt.ToolTip | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput | Qt.WindowStaysOnTopHint
+        color: "transparent"
+        width: noticeText.implicitWidth + 36
+        height: 38
+        x: window.x + (window.width - width) / 2
+        y: window.y + window.height - height - 48
+        Rectangle {
+            anchors.fill: parent
+            radius: 18
+            color: window.surface
+            border.color: window.line
+            Text {
+                id: noticeText
+                anchors.centerIn: parent
+                text: copyNotice.message
+                color: window.textMain
+                font.pixelSize: 12
+            }
+        }
+        Timer { id: noticeTimer; interval: 2000; onTriggered: copyNotice.hide() }
     }
 
     function refreshFilteredHistory() {
@@ -266,6 +305,7 @@ ApplicationWindow {
             settingsWindow.initialPositionSet = true
         }
         window.settingsPageVisible = true
+        if (settingsWindow.visibility === Window.Minimized) settingsWindow.showNormal()
         if (Qt.platform.os === "windows" && windowsPlatform.trayAvailable)
             windowsPlatform.hideToTray()
         settingsWindow.raise()
@@ -479,6 +519,7 @@ ApplicationWindow {
 
     function themeOptions() {
         const options = [
+            { id: "液态玻璃", name: "液态玻璃", palette: window.themePreviewColors("液态玻璃") },
             { id: "暗色", name: "暗色", palette: window.themePreviewColors("暗色") },
             { id: "浅色", name: "浅色", palette: window.themePreviewColors("浅色") },
             { id: "北极光", name: "北极光", palette: window.themePreviewColors("北极光") },
@@ -528,6 +569,12 @@ ApplicationWindow {
         if (name === "浅色")
             return { page: "#F3F4F6", surface: "#FFFFFF", sidebarSurface: "#FAFAFB", line: "#E5E7EB",
                      textMain: "#111827", textMuted: "#6B7280", accent: "#2563EB", onAccent: "#FFFFFF", inputSurface: "#FFFFFF" }
+        if (name === "液态玻璃")
+            return { page: appSettings.glassBaseColor, surface: appSettings.glassBaseColor,
+                     sidebarSurface: appSettings.glassBaseColor, line: "#4B5563",
+                     textMain: appSettings.glassTextMode === "light" ? "#111827" : "#F5F7FA",
+                     textMuted: "#9CA3AF", accent: appSettings.glassPrimaryColor,
+                     onAccent: "#FFFFFF", inputSurface: appSettings.glassBaseColor }
         if (name === "北极光")
             return { page: "#262B35", surface: "#2F3643", sidebarSurface: "#2A303C", line: "#3D4657",
                      textMain: "#ECEFF4", textMuted: "#AEB7C6", accent: "#88C0D0", onAccent: "#1E232B", inputSurface: "#232831" }
@@ -538,7 +585,7 @@ ApplicationWindow {
     function kindAccent(kind) {
         if (window.themeMode === "自定义")
             return window.activeThemePalette.kindAccent[kind] || window.activeThemePalette.accent
-        if (window.themeMode === "浅色")
+        if (window.themeMode === "浅色" || window.glassLight)
             return ({ "文本": "#047857", "链接": "#0369A1", "文件": "#7C3AED", "图片": "#B45309" })[kind] || window.accent
         return ({ "文本": "#10B981", "链接": "#38BDF8", "文件": "#A78BFA", "图片": "#F59E0B" })[kind] || window.accent
     }
@@ -546,7 +593,7 @@ ApplicationWindow {
     function kindTint(kind) {
         if (window.themeMode === "自定义")
             return window.activeThemePalette.kindTint[kind] || window.activeThemePalette.tagSurface
-        if (window.themeMode === "浅色")
+        if (window.themeMode === "浅色" || window.glassLight)
             return ({ "文本": "#D1FAE5", "链接": "#E0F2FE", "文件": "#F3E8FF", "图片": "#FEF3C7" })[kind] || window.tagSurface
         return ({ "文本": "#102F2A", "链接": "#102B3B", "文件": "#291E3D", "图片": "#3B2B16" })[kind] || window.tagSurface
     }
@@ -688,25 +735,27 @@ ApplicationWindow {
 
     readonly property bool nordMode: themeMode === "北极光" || themeMode === "蓝色"
     readonly property bool customMode: themeMode === "自定义"
+    readonly property bool glassMode: themeMode === "液态玻璃"
+    readonly property bool glassLight: glassMode && appSettings.glassTextMode === "light"
     readonly property var activeThemePalette: window.currentCustomThemePalette()
-    readonly property bool quickLayout: themeMode === "暗色"
-    readonly property color page: customMode ? activeThemePalette.page : themeMode === "浅色" ? "#F3F4F6" : nordMode ? "#262B35" : quickLayout ? "#171b22" : "#111315"
-    readonly property color surface: customMode ? activeThemePalette.surface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#2F3643" : quickLayout ? "#1b2028" : "#191C20"
-    readonly property color sidebarSurface: customMode ? activeThemePalette.sidebarSurface : themeMode === "浅色" ? "#FAFAFB" : nordMode ? "#2A303C" : quickLayout ? "#171b22" : "#15171A"
-    readonly property color rowSurface: customMode ? activeThemePalette.rowSurface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#2F3643" : quickLayout ? "#171b22" : "#181B1F"
-    readonly property color line: customMode ? activeThemePalette.line : themeMode === "浅色" ? "#E5E7EB" : nordMode ? "#3D4657" : quickLayout ? "#303b40" : "#262A30"
-    readonly property color textMain: customMode ? activeThemePalette.textMain : themeMode === "浅色" ? "#111827" : nordMode ? "#ECEFF4" : quickLayout ? "#e7f0ed" : "#EDEDEF"
-    readonly property color textMuted: customMode ? activeThemePalette.textMuted : themeMode === "浅色" ? "#6B7280" : nordMode ? "#AEB7C6" : quickLayout ? "#9badaa" : "#8A8F98"
-    readonly property color accent: customMode ? activeThemePalette.accent : themeMode === "浅色" ? "#2563EB" : nordMode ? "#88C0D0" : quickLayout ? "#76e5cb" : "#4C8BF5"
-    readonly property color selectedRow: customMode ? activeThemePalette.selectedRow : themeMode === "浅色" ? "#EFF6FF" : nordMode ? "#394252" : quickLayout ? "#21393d" : "#1E2530"
+    readonly property bool quickLayout: themeMode === "暗色" || glassMode
+    readonly property color page: glassMode ? appSettings.glassBaseColor : customMode ? activeThemePalette.page : themeMode === "浅色" ? "#F3F4F6" : nordMode ? "#262B35" : quickLayout ? "#171b22" : "#111315"
+    readonly property color surface: glassMode ? Qt.tint(page, Qt.rgba(1, 1, 1, glassLight ? 0.72 : 0.08)) : customMode ? activeThemePalette.surface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#2F3643" : quickLayout ? "#1b2028" : "#191C20"
+    readonly property color sidebarSurface: glassMode ? surface : customMode ? activeThemePalette.sidebarSurface : themeMode === "浅色" ? "#FAFAFB" : nordMode ? "#2A303C" : quickLayout ? "#171b22" : "#15171A"
+    readonly property color rowSurface: glassMode ? "transparent" : customMode ? activeThemePalette.rowSurface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#2F3643" : quickLayout ? "#171b22" : "#181B1F"
+    readonly property color line: glassMode ? (glassLight ? "#CBD4E1" : "#39465A") : customMode ? activeThemePalette.line : themeMode === "浅色" ? "#E5E7EB" : nordMode ? "#3D4657" : quickLayout ? "#303b40" : "#262A30"
+    readonly property color textMain: glassMode ? (glassLight ? "#111827" : "#F5F7FA") : customMode ? activeThemePalette.textMain : themeMode === "浅色" ? "#111827" : nordMode ? "#ECEFF4" : quickLayout ? "#e7f0ed" : "#EDEDEF"
+    readonly property color textMuted: glassMode ? (glassLight ? "#43536B" : "#B5C3D7") : customMode ? activeThemePalette.textMuted : themeMode === "浅色" ? "#6B7280" : nordMode ? "#AEB7C6" : quickLayout ? "#9badaa" : "#8A8F98"
+    readonly property color accent: glassMode ? appSettings.glassPrimaryColor : customMode ? activeThemePalette.accent : themeMode === "浅色" ? "#2563EB" : nordMode ? "#88C0D0" : quickLayout ? "#76e5cb" : "#4C8BF5"
+    readonly property color selectedRow: glassMode ? Qt.rgba(accent.r, accent.g, accent.b, glassLight ? 0.13 : 0.22) : customMode ? activeThemePalette.selectedRow : themeMode === "浅色" ? "#EFF6FF" : nordMode ? "#394252" : quickLayout ? "#21393d" : "#1E2530"
     readonly property color selectedText: customMode ? activeThemePalette.selectedText : textMain
-    readonly property color inputSurface: customMode ? activeThemePalette.inputSurface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#232831" : quickLayout ? "#202831" : "#16181C"
-    readonly property color tileSurface: customMode ? activeThemePalette.tileSurface : themeMode === "浅色" ? "#EEF0F3" : nordMode ? "#3A4252" : quickLayout ? "#253036" : "#22262C"
-    readonly property color tagSurface: customMode ? activeThemePalette.tagSurface : themeMode === "浅色" ? "#ECEEF2" : nordMode ? "#353D4C" : quickLayout ? "#29363a" : "#1D2026"
-    readonly property color dangerColor: customMode ? activeThemePalette.danger : themeMode === "浅色" ? "#DC2626" : "#F87171"
-    readonly property color dangerSurface: customMode ? activeThemePalette.dangerSurface : themeMode === "浅色" ? "#FEE2E2" : "#2D1B1E"
-    readonly property color favoriteColor: customMode ? activeThemePalette.favorite : themeMode === "浅色" ? "#D97706" : "#F5B942"
-    readonly property color onAccent: customMode ? activeThemePalette.onAccent : (nordMode ? "#1E232B" : quickLayout ? "#17332d" : "#FFFFFF")
+    readonly property color inputSurface: glassMode ? (glassLight ? "#F8FAFF" : "#192335") : customMode ? activeThemePalette.inputSurface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#232831" : quickLayout ? "#202831" : "#16181C"
+    readonly property color tileSurface: glassMode ? (glassLight ? "#E5EBF5" : "#314058") : customMode ? activeThemePalette.tileSurface : themeMode === "浅色" ? "#EEF0F3" : nordMode ? "#3A4252" : quickLayout ? "#253036" : "#22262C"
+    readonly property color tagSurface: glassMode ? (glassLight ? "#DFE7F3" : "#354259") : customMode ? activeThemePalette.tagSurface : themeMode === "浅色" ? "#ECEEF2" : nordMode ? "#353D4C" : quickLayout ? "#29363a" : "#1D2026"
+    readonly property color dangerColor: glassMode ? (glassLight ? "#B62338" : "#FF9198") : customMode ? activeThemePalette.danger : themeMode === "浅色" ? "#DC2626" : "#F87171"
+    readonly property color dangerSurface: glassMode ? (glassLight ? "#FFE2E4" : "#492431") : customMode ? activeThemePalette.dangerSurface : themeMode === "浅色" ? "#FEE2E2" : "#2D1B1E"
+    readonly property color favoriteColor: glassMode ? (glassLight ? "#A35C00" : "#FFD16A") : customMode ? activeThemePalette.favorite : themeMode === "浅色" ? "#D97706" : "#F5B942"
+    readonly property color onAccent: glassMode ? "#FFFFFF" : customMode ? activeThemePalette.onAccent : (nordMode ? "#1E232B" : quickLayout ? "#17332d" : "#FFFFFF")
 
     Connections {
         target: appSettings
@@ -785,6 +834,10 @@ ApplicationWindow {
 
     Connections {
         target: historyModel
+        function onImageMetadataReady(id, description) {
+            if (window.expandedEntryId === id)
+                window.imageMetadata = description
+        }
         function onCopyFailed() {
             window.suppressNextAutoPaste = false
             window.showStatusMessage("复制失败，请重试。")
@@ -1022,6 +1075,17 @@ ApplicationWindow {
         anchors.fill: parent
         radius: 14
         color: window.page
+        LiquidGlassBackground {
+            anchors.fill: parent
+            visible: window.glassMode
+            corner: 14
+            baseColor: appSettings.glassBaseColor
+            primaryColor: appSettings.glassPrimaryColor
+            blendColor: appSettings.glassBlendColor
+            strength: appSettings.glassGradientStrength
+            angle: appSettings.glassGradientAngle
+            opacityPercent: appSettings.glassOpacity
+        }
     }
 
     Rectangle {
@@ -1043,7 +1107,7 @@ ApplicationWindow {
 
         MouseArea {
             Layout.fillWidth: true
-            Layout.preferredHeight: window.quickLayout ? 8 : 12
+            Layout.preferredHeight: window.glassMode ? 12 : (window.quickLayout ? 8 : 12)
             Accessible.name: "拖动窗口"
             onPressed: window.startSystemMove()
         }
@@ -1091,18 +1155,25 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.leftMargin: window.compactLayout ? 12 : 16
             Layout.rightMargin: window.compactLayout ? 12 : 16
-            Layout.topMargin: window.quickLayout ? 8 : 12
+            Layout.topMargin: window.glassMode ? 0 : (window.quickLayout ? 8 : 12)
             Layout.bottomMargin: window.quickLayout ? 6 : 10
             spacing: window.quickLayout ? 6 : 10
 
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 5
             TextField {
                 id: searchField
+                readonly property string syntaxHint: {
+                    const match = /^(note:|literal:|(?:type:(?:text|link|path|image)|is:favorite)(?= |$))/i.exec(text.trim())
+                    return match ? match[1] : ""
+                }
                 Layout.fillWidth: true
-                Layout.preferredHeight: window.quickLayout ? 34 : 40
+                Layout.preferredHeight: window.glassMode ? 46 : (window.quickLayout ? 34 : 40)
                 placeholderText: "搜索历史、note:备注、type:image…"
                 onTextEdited: searchTimer.restart()
                 leftPadding: window.quickLayout ? 34 : 38
-                rightPadding: window.quickLayout ? 34 : 48
+                rightPadding: syntaxHint.length > 0 && window.glassMode ? 116 : (window.quickLayout ? 34 : 48)
                 font.pixelSize: 13
                 color: window.textMain
                 placeholderTextColor: window.textMuted
@@ -1138,7 +1209,7 @@ ApplicationWindow {
                     }
                 }
                 background: Rectangle {
-                    radius: window.quickLayout ? 5 : 10
+                    radius: window.glassMode ? 11 : (window.quickLayout ? 5 : 10)
                     color: window.inputSurface
                     border.color: searchField.activeFocus ? window.accent : window.line
                     border.width: searchField.activeFocus ? 1 : (window.quickLayout ? 0 : 1)
@@ -1178,6 +1249,23 @@ ApplicationWindow {
                         }
                     }
                     Rectangle {
+                        visible: window.glassMode && searchField.syntaxHint.length > 0
+                        anchors.right: parent.right
+                        anchors.rightMargin: searchField.text.length > 0 ? 36 : 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: syntaxText.implicitWidth + 12
+                        height: 20
+                        radius: 6
+                        color: window.selectedRow
+                        Text {
+                            id: syntaxText
+                            anchors.centerIn: parent
+                            text: searchField.syntaxHint
+                            font.pixelSize: 10
+                            color: window.accent
+                        }
+                    }
+                    Rectangle {
                         visible: !window.quickLayout && searchField.text.length === 0
                         anchors.right: parent.right
                         anchors.rightMargin: 10
@@ -1197,10 +1285,52 @@ ApplicationWindow {
                     }
                 }
             }
+            Repeater {
+                model: window.glassMode ? ["pause", "pin", "settings", "close"] : []
+                delegate: ToolButton {
+                    required property string modelData
+                    Layout.preferredWidth: 28
+                    Layout.preferredHeight: 28
+                    padding: 0
+                    Accessible.name: modelData === "pause" ? (clipboardCapture.paused ? "恢复监听" : "暂停监听")
+                                     : modelData === "pin" ? "切换置顶" : modelData === "settings" ? "设置" : "关闭"
+                    ToolTip.visible: hovered
+                    ToolTip.text: Accessible.name
+                    contentItem: Item {
+                      VectorIcon {
+                        anchors.centerIn: parent
+                        iconName: modelData === "pause" && clipboardCapture.paused ? "play" : modelData
+                        iconSize: 14
+                        iconColor: modelData === "pin" && window.alwaysOnTop ? window.accent : window.textMuted
+                      }
+                    }
+                    background: Rectangle { radius: 7; color: parent.hovered ? window.selectedRow : "transparent" }
+                    onClicked: {
+                        if (modelData === "pause") clipboardCapture.setPaused(!clipboardCapture.paused)
+                        else if (modelData === "pin") appSettings.alwaysOnTop = !appSettings.alwaysOnTop
+                        else if (modelData === "settings") window.openSettings()
+                        else window.requestClose()
+                    }
+                }
+            }
+            }
+
+            LiquidGlassSegmentBar {
+                visible: window.glassMode
+                Layout.fillWidth: true
+                Layout.preferredHeight: visible ? 36 : 0
+                themeTokens: window
+                currentCategory: window.selectedCategory
+                onCategorySelected: function(category) {
+                    window.selectedCategory = category
+                    window.refreshFilteredHistory()
+                }
+            }
 
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: window.quickLayout ? 32 : 34
+                visible: !window.glassMode
                 radius: window.quickLayout ? 0 : 9
                 color: window.quickLayout ? "transparent" : window.tagSurface
 
@@ -1309,6 +1439,7 @@ ApplicationWindow {
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             WheelHandler {
                 target: null
+                enabled: !clipList.currentItem || !clipList.currentItem.innerScrollHovered
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 onWheel: function(event) {
                     const delta = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2
@@ -1367,10 +1498,19 @@ ApplicationWindow {
                 required property var entryId
 
                 readonly property bool expanded: window.expandedEntryId === entryId
+                readonly property bool innerScrollHovered: expanded && (kind === "图片"
+                    ? imageHover.hovered && imageScroll.interactive
+                    : textHover.hovered && expandedText.implicitHeight > expandedTextScroll.height)
+                readonly property bool expandedImage: expanded && kind === "图片"
+                onExpandedImageChanged: if (expandedImage) historyModel.requestImageMetadata(entryId, imageUrl)
                 readonly property bool canExpand: kind === "图片"
                     ? imagePreview.status === Image.Ready && imagePreview.implicitHeight > previewLimit
                     : expandable || entryTitle.truncated || clipText.includes("\n")
-                readonly property int previewLimit: Math.max(84, Math.min(124, Math.round(width * 0.21)))
+                readonly property int previewLimit: window.glassMode ? (imagePreview.tallPreview ? 96 : 86)
+                    : Math.max(84, Math.min(124, Math.round(width * 0.21)))
+                readonly property bool showActions: !compactRow || cardHover.hovered || entryCard.ListView.isCurrentItem
+                readonly property int actionSpace: 120 + (kind === "链接" || kind === "文件" ? 26 : 0)
+                    + (appSettings.autoPasteIntoPreviousWindow ? 26 : 0)
                 readonly property bool compactRow: window.quickLayout && !expanded
                 readonly property bool pendingRemoved: window.pendingDeleteEntryId === entryId
 
@@ -1385,7 +1525,7 @@ ApplicationWindow {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: window.quickLayout ? 0 : 10
+                    radius: window.glassMode ? 10 : (window.quickLayout ? 0 : 10)
                     color: entryCard.ListView.isCurrentItem ? window.selectedRow
                            : (cardHover.hovered ? window.tileSurface : window.rowSurface)
                     border.color: window.quickLayout ? "transparent"
@@ -1469,7 +1609,7 @@ ApplicationWindow {
                     id: entryLayout
                     anchors.fill: parent
                     anchors.leftMargin: window.quickLayout ? 8 : 12
-                    anchors.rightMargin: entryCard.compactRow ? 142 : (window.quickLayout ? 8 : 10)
+                    anchors.rightMargin: entryCard.compactRow ? entryCard.actionSpace : (window.quickLayout ? 8 : 10)
                     anchors.topMargin: window.quickLayout ? 6 : 8
                     anchors.bottomMargin: window.quickLayout ? 6 : 8
                     spacing: window.quickLayout ? 3 : 6
@@ -1521,7 +1661,7 @@ ApplicationWindow {
                                     maximumLineCount: window.quickLayout ? 1 : 2
                                 }
                                 Text {
-                                    visible: !window.quickLayout && index < 9 && !window.compactLayout
+                                    visible: !window.quickLayout && !window.glassMode && index < 9 && !window.compactLayout
                                     Layout.alignment: Qt.AlignTop
                                     Layout.topMargin: 2
                                     text: String(index + 1)
@@ -1533,7 +1673,7 @@ ApplicationWindow {
                                 Rectangle {
                                     Layout.alignment: Qt.AlignTop
                                     Layout.topMargin: 1
-                                    visible: !window.quickLayout
+                                    visible: !window.quickLayout && !window.glassMode
                                     Layout.preferredWidth: kindLabel.implicitWidth + 10
                                     Layout.preferredHeight: 18
                                     radius: 5
@@ -1590,6 +1730,7 @@ ApplicationWindow {
                         }
                         ScrollView {
                             id: expandedTextScroll
+                            HoverHandler { id: textHover }
                             objectName: "expandedTextScroll"
                             Layout.fillWidth: true
                             Layout.preferredHeight: Math.min(300, Math.max(48, expandedText.implicitHeight))
@@ -1639,19 +1780,70 @@ ApplicationWindow {
                         visible: kind === "图片"
                         Layout.fillWidth: true
                         Layout.leftMargin: window.quickLayout ? 27 : 0
-                        Layout.preferredHeight: expanded && imagePreview.status === Image.Ready
-                            ? imagePreview.implicitHeight
-                            : Math.min(entryCard.previewLimit, imagePreview.implicitHeight || entryCard.previewLimit)
+                        Layout.preferredHeight: imagePreview.status === Image.Error ? 44 : expanded && imagePreview.status === Image.Ready
+                            ? (window.glassMode ? Math.min(340, imagePreview.implicitHeight + 16) : imagePreview.implicitHeight)
+                            : Math.max(window.glassMode ? 52 : 0, Math.min(entryCard.previewLimit, imagePreview.implicitHeight || entryCard.previewLimit))
                         clip: true
+                        Rectangle {
+                            anchors.fill: parent
+                            visible: window.glassMode && expanded
+                            radius: 9
+                            color: window.glassLight ? Qt.rgba(0.06, 0.09, 0.16, 0.045) : Qt.rgba(0, 0, 0, 0.34)
+                        }
+                        Flickable {
+                            id: imageScroll
+                            HoverHandler { id: imageHover }
+                            interactive: entryCard.expanded && contentHeight > height
+                            ScrollBar.vertical: ScrollBar { policy: imageScroll.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+                            anchors.fill: parent
+                            anchors.margins: window.glassMode && expanded ? 8 : 0
+                            contentWidth: width
+                            contentHeight: expanded ? imagePreview.implicitHeight : height
+                            boundsBehavior: Flickable.StopAtBounds
+                            clip: true
+                        Image {
+                            anchors.fill: imagePreview
+                            visible: window.glassMode && imagePreview.status === Image.Ready
+                            fillMode: Image.Tile
+                            source: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><path fill="#888" d="M0 0h14v14H0z"/><path fill="#bbb" d="M0 0h7v7H0zM7 7h7v7H7z"/></svg>')
+                        }
                         HistoryImagePreview {
                             id: imagePreview
-                            anchors.left: parent.left
-                            anchors.top: parent.top
+                            y: expanded ? 0 : Math.max(0, (imagePreviewArea.height - height) / 2)
                             width: parent.width
-                            height: expanded ? parent.height : entryCard.previewLimit + 1
+                            height: expanded ? Math.max(parent.height, implicitHeight) : (glassPreview ? implicitHeight : entryCard.previewLimit + 1)
                             expanded: entryCard.expanded
                             imageFile: imageUrl
+                            glassPreview: window.glassMode
                             onStatusChanged: if (status === Image.Error) window.showStatusMessage("图片文件已丢失，无法预览。")
+                        }
+                        }
+                        Rectangle {
+                            visible: window.glassMode && !expanded && imagePreview.status === Image.Ready
+                                     && imagePreview.tallPreview
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 24
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: "transparent" }
+                                GradientStop { position: 1; color: "#B3000000" }
+                            }
+                            ToolButton {
+                                anchors.fill: parent
+                                background: Item {}
+                                Accessible.name: "展开长图"
+                                onClicked: {
+                                    clipList.currentIndex = index
+                                    window.toggleEntry(entryId, kind)
+                                }
+                            }
+                            Text {
+                                anchors.centerIn: parent
+                                text: "长图 · 展开"
+                                color: "white"
+                                font.pixelSize: 11
+                            }
                         }
                         Text {
                             anchors.centerIn: parent
@@ -1707,7 +1899,7 @@ ApplicationWindow {
                                 color: noteBannerHover.hovered ? window.textMain : window.textMuted
                                 font.pixelSize: 12
                                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                                maximumLineCount: expanded ? 12 : 2
+                                maximumLineCount: expanded ? 12 : (window.glassMode ? 1 : 2)
                                 elide: Text.ElideRight
                                 lineHeight: 1.4
                                 lineHeightMode: Text.ProportionalHeight
@@ -1725,6 +1917,19 @@ ApplicationWindow {
                     Item {
                         Layout.fillWidth: true
                         id: footerArea
+                        Rectangle {
+                            parent: entryCard
+                            visible: window.glassMode && entryCard.compactRow && entryCard.showActions
+                            anchors.right: parent.right
+                            anchors.rightMargin: inlineExpandButton.visible ? 3 : 29
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: rowTools.width + 6
+                            height: 30
+                            radius: 15
+                            color: window.surface
+                            border.color: window.line
+                            z: 1
+                        }
                         visible: !entryCard.compactRow
                         Layout.preferredHeight: window.quickLayout ? 22 : 26
                         RowLayout {
@@ -1746,8 +1951,16 @@ ApplicationWindow {
                                 }
                             }
                             Text {
-                                visible: uses.length > 0 && expanded
+                                visible: uses.length > 0 && expanded && !window.compactLayout
                                 text: uses
+                                color: window.textMuted
+                                font.pixelSize: 10
+                            }
+                            Text {
+                                visible: expanded && kind === "图片" && window.imageMetadata.length > 0
+                                Layout.maximumWidth: Math.max(64, footerArea.width - rowTools.width - 98)
+                                elide: Text.ElideRight
+                                text: window.imageMetadata
                                 color: window.textMuted
                                 font.pixelSize: 10
                             }
@@ -1764,16 +1977,18 @@ ApplicationWindow {
                             anchors.right: parent.right
                             anchors.rightMargin: entryCard.compactRow ? (inlineExpandButton.visible ? 6 : 32) : 0
                             anchors.verticalCenter: parent.verticalCenter
+                            id: rowTools
+                            z: 2
                             spacing: 2
                             Text {
-                                visible: !entryCard.compactRow || !cardHover.hovered
+                                visible: !entryCard.compactRow || !(cardHover.hovered || entryCard.ListView.isCurrentItem)
                                 text: time
                                 color: window.textMuted
                                 font.pixelSize: 11
                                 Layout.rightMargin: 4
                             }
                             ToolButton {
-                                visible: kind === "链接" && Qt.platform.os === "windows" && (cardHover.hovered || (!entryCard.compactRow && entryCard.ListView.isCurrentItem))
+                                visible: kind === "链接" && Qt.platform.os === "windows" && entryCard.showActions
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 ToolTip.visible: hovered
@@ -1795,7 +2010,7 @@ ApplicationWindow {
                                 }
                             }
                             ToolButton {
-                                visible: kind === "文件" && !sourceMissing && Qt.platform.os === "windows" && (cardHover.hovered || (!entryCard.compactRow && entryCard.ListView.isCurrentItem))
+                                visible: kind === "文件" && !sourceMissing && Qt.platform.os === "windows" && entryCard.showActions
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 ToolTip.visible: hovered
@@ -1817,7 +2032,7 @@ ApplicationWindow {
                                 }
                             }
                             ToolButton {
-                                visible: appSettings.autoPasteIntoPreviousWindow && !sourceMissing && (cardHover.hovered || (!entryCard.compactRow && entryCard.ListView.isCurrentItem))
+                                visible: appSettings.autoPasteIntoPreviousWindow && !sourceMissing && entryCard.showActions
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 ToolTip.visible: hovered
@@ -1837,7 +2052,7 @@ ApplicationWindow {
                             }
                             ToolButton {
                                 id: noteButton
-                                visible: (note.length > 0 && !entryCard.compactRow) || cardHover.hovered || (!entryCard.compactRow && entryCard.ListView.isCurrentItem)
+                                visible: entryCard.showActions
                                 ToolTip.visible: hovered
                                 ToolTip.delay: 400
                                 ToolTip.text: note.length > 0 ? "编辑备注 (F2)" : "添加备注 (F2)"
@@ -1857,7 +2072,7 @@ ApplicationWindow {
                             }
                             ToolButton {
                                 id: favoriteButton
-                                visible: window.quickLayout || favorite || cardHover.hovered || (!entryCard.compactRow && entryCard.ListView.isCurrentItem)
+                                visible: favorite || cardHover.hovered || entryCard.ListView.isCurrentItem
                                 ToolTip.visible: hovered
                                 ToolTip.delay: 400
                                 ToolTip.text: favorite ? "取消收藏" : "收藏"
@@ -1875,6 +2090,26 @@ ApplicationWindow {
                                 }
                                 background: Rectangle { radius: 6; color: favoriteButton.hovered ? window.tagSurface : "transparent" }
                                 onClicked: historyModel.setFavorite(index, !favorite)
+                            }
+                            ToolButton {
+                                id: deleteButton
+                                visible: entryCard.showActions
+                                ToolTip.visible: hovered
+                                ToolTip.delay: 400
+                                ToolTip.text: favorite ? "删除收藏记录（需确认）" : "删除记录 (Del)"
+                                Accessible.name: "删除此记录"
+                                implicitWidth: 24
+                                implicitHeight: 24
+                                contentItem: Item {
+                                    VectorIcon {
+                                        anchors.centerIn: parent
+                                        iconName: "trash"
+                                        iconSize: 13
+                                        iconColor: deleteButton.hovered ? window.dangerColor : window.textMuted
+                                    }
+                                }
+                                background: Rectangle { radius: 6; color: deleteButton.hovered ? window.dangerSurface : "transparent" }
+                                onClicked: window.quickDelete(entryId, favorite)
                             }
                             ToolButton {
                                 id: inlineExpandButton
@@ -1898,28 +2133,12 @@ ApplicationWindow {
                                     radius: 4
                                     color: inlineExpandButton.hovered ? window.tagSurface : "transparent"
                                 }
-                                onClicked: window.toggleEntry(entryId, kind)
-                            }
-                            ToolButton {
-                                id: deleteButton
-                                visible: !entryCard.compactRow && (cardHover.hovered || entryCard.ListView.isCurrentItem)
-                                ToolTip.visible: hovered
-                                ToolTip.delay: 400
-                                ToolTip.text: favorite ? "删除收藏记录（需确认）" : "删除记录 (Del)"
-                                Accessible.name: "删除此记录"
-                                implicitWidth: 24
-                                implicitHeight: 24
-                                contentItem: Item {
-                                    VectorIcon {
-                                        anchors.centerIn: parent
-                                        iconName: "trash"
-                                        iconSize: 13
-                                        iconColor: deleteButton.hovered ? window.dangerColor : window.textMuted
-                                    }
+                                onClicked: {
+                                    clipList.currentIndex = index
+                                    window.toggleEntry(entryId, kind)
                                 }
-                                background: Rectangle { radius: 6; color: deleteButton.hovered ? window.dangerSurface : "transparent" }
-                                onClicked: window.quickDelete(entryId, favorite)
                             }
+
                         }
                     }
                 }
@@ -2012,9 +2231,9 @@ ApplicationWindow {
                 Text {
                     Layout.maximumWidth: parent.width * 0.72
                     elide: Text.ElideRight
-                    text: window.historyMessage.length > 0 ? window.historyMessage : window.compactLayout
-                          ? "Enter 粘贴 · Esc 隐藏"
-                          : "Enter 粘贴 · Shift+Enter 仅复制 · Alt+1~9 快贴 · Esc 隐藏"
+                    text: window.historyMessage.length > 0 ? window.historyMessage :
+                          "Enter " + (appSettings.autoPasteIntoPreviousWindow ? "粘贴" : "复制")
+                          + (window.compactLayout ? "" : " · Shift+Enter 仅复制 · Alt+1~9 快贴") + " · Esc 隐藏"
                     color: window.textMuted
                     font.pixelSize: 10
                 }
@@ -2697,6 +2916,9 @@ ApplicationWindow {
         }
         Shortcut {
             sequence: "Escape"
+            enabled: !window.hotkeyCaptureActive && !hotkeyErrorDialog.visible && !restoreConfirmDialog.visible
+                     && !importThemeNameDialog.visible && !(clearDialogLoader.item && clearDialogLoader.item.visible)
+                     && !(importDialogLoader.item && importDialogLoader.item.visible)
             onActivated: window.settingsPageVisible = false
         }
         Shortcut {
@@ -2708,7 +2930,7 @@ ApplicationWindow {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: 72
+            height: window.glassMode ? 60 : 72
             color: window.surface
             Rectangle {
                 anchors.bottom: parent.bottom
@@ -2733,7 +2955,7 @@ ApplicationWindow {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: window.historyMessage.length > 0 ? window.historyMessage : "更改后自动保存"
+                        text: window.historyMessage.length > 0 ? window.historyMessage : "外观即时保存，清理规则需点击应用"
                         color: window.historyMessage.length > 0 ? window.accent : window.textMuted
                         font.pixelSize: 11
                         elide: Text.ElideRight
@@ -2775,9 +2997,16 @@ ApplicationWindow {
         sourceComponent: Item {
         id: settingsPage
         property alias hotkeyControl: hotkeyCaptureButton
+        property string activeSection: "glass"
+        objectName: "settingsWorkbench"
+        onActiveSectionChanged: {
+            window.cancelHotkeyCapture()
+            settingsScroll.contentItem.contentY = 0
+        }
         function focusHotkeySettings() {
             if (!window.settingsPageVisible || !window.pendingHotkeySettings) return
             window.pendingHotkeySettings = false
+            settingsPage.activeSection = "privacy"
             const flickable = settingsScroll.contentItem
             const position = hotkeySection.mapToItem(flickable.contentItem, 0, 0)
             flickable.contentY = Math.max(0, Math.min(position.y - 20,
@@ -2786,10 +3015,116 @@ ApplicationWindow {
         }
 
 
-        Rectangle { anchors.fill: parent; color: window.page }
+        Rectangle {
+            anchors.fill: parent
+            color: window.page
+            LiquidGlassBackground {
+                anchors.fill: parent
+                visible: window.glassMode
+                baseColor: appSettings.glassBaseColor
+                primaryColor: appSettings.glassPrimaryColor
+                blendColor: appSettings.glassBlendColor
+                strength: appSettings.glassGradientStrength
+                angle: appSettings.glassGradientAngle
+                opacityPercent: appSettings.glassOpacity
+            }
+        }
+
+        Rectangle {
+            visible: settingsWindow.width > 540
+            width: 156
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            color: window.sidebarSurface
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 6
+                Repeater {
+                    model: [{id:"glass",name:"液态玻璃配色"}, {id:"general",name:"窗口与交互"},
+                            {id:"privacy",name:"快捷键与隐私"}, {id:"storage",name:"清理与存储"}]
+                    delegate: Button {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        text: modelData.name
+                        highlighted: settingsPage.activeSection === modelData.id
+                        required property int index
+                        implicitHeight: 38
+                        background: Rectangle {
+                            radius: 9
+                            color: parent.highlighted ? window.selectedRow : parent.hovered ? window.tileSurface : "transparent"
+                            border.color: parent.visualFocus ? window.accent : "transparent"
+                        }
+                        contentItem: Row {
+                            spacing: 8
+                            VectorIcon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                iconName: ["palette","window","keyboard","database"][index]
+                                iconSize: 15
+                                iconColor: highlighted ? window.accent : window.textMuted
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.name
+                                color: window.textMain
+                                font.pixelSize: 12
+                                font.bold: highlighted
+                            }
+                        }
+                        onClicked: settingsPage.activeSection = modelData.id
+                    }
+                }
+                Item { Layout.fillHeight: true }
+            }
+        }
+        RowLayout {
+            visible: settingsWindow.width <= 540
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: 40
+            spacing: 4
+            Repeater {
+                model: [{id:"glass",name:"配色"}, {id:"general",name:"窗口"},
+                        {id:"privacy",name:"隐私"}, {id:"storage",name:"存储"}]
+                delegate: Button {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    text: modelData.name
+                    highlighted: settingsPage.activeSection === modelData.id
+                        required property int index
+                        implicitHeight: 38
+                        background: Rectangle {
+                            radius: 9
+                            color: parent.highlighted ? window.selectedRow : parent.hovered ? window.tileSurface : "transparent"
+                            border.color: parent.visualFocus ? window.accent : "transparent"
+                        }
+                        contentItem: Row {
+                            spacing: 8
+                            VectorIcon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                iconName: ["palette","window","keyboard","database"][index]
+                                iconSize: 15
+                                iconColor: highlighted ? window.accent : window.textMuted
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.name
+                                color: window.textMain
+                                font.pixelSize: 12
+                                font.bold: highlighted
+                            }
+                        }
+                    onClicked: settingsPage.activeSection = modelData.id
+                }
+            }
+        }
 
         ColumnLayout {
             anchors.fill: parent
+            anchors.leftMargin: settingsWindow.width > 540 ? 156 : 0
+            anchors.topMargin: settingsWindow.width <= 540 ? 40 : 0
             spacing: 0
 
             ScrollView {
@@ -2806,7 +3141,7 @@ ApplicationWindow {
 
             SettingsSection {
                 Layout.fillWidth: true
-                visible: Qt.platform.os === "windows"
+                visible: settingsPage.activeSection === "general" && Qt.platform.os === "windows"
                 heading: "窗口与托盘"
                 description: "关闭行为和系统启动方式"
                 iconText: "window"
@@ -2966,10 +3301,92 @@ ApplicationWindow {
                         }
                     }
                 }
+                ThemeCheckBox {
+                    themeTokens: window
+                    text: "历史窗口置顶"
+                    checked: window.alwaysOnTop
+                    onClicked: appSettings.alwaysOnTop = checked
+                }
             }
 
             SettingsSection {
                 Layout.fillWidth: true
+                visible: settingsPage.activeSection === "general"
+                heading: "复制与粘贴"
+                description: "控制鼠标操作与复制反馈"
+                iconText: "copy"
+                iconColor: window.accent
+                surfaceColor: window.surface
+                borderColor: window.line
+                titleColor: window.textMain
+                subtitleColor: window.textMuted
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 16
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 3
+                            Text { text: "复制后自动粘贴"; color: window.textMain; font.pixelSize: 12; font.weight: Font.Medium }
+                            Text {
+                                Layout.fillWidth: true
+                                text: "向上一个窗口发送 Ctrl+V，可能替换其中已选中的内容。"
+                                color: window.textMuted
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                        ThemeCheckBox {
+                            themeTokens: window
+                            text: "启用"
+                            checked: appSettings.autoPasteIntoPreviousWindow
+                            Accessible.name: "复制后自动粘贴到上一个窗口"
+                            onToggled: appSettings.autoPasteIntoPreviousWindow = checked
+                        }
+                    }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: window.line }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 16
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 3
+                            Text { text: "双击记录再复制粘贴"; color: window.textMain; font.pixelSize: 12; font.weight: Font.Medium }
+                            Text {
+                                Layout.fillWidth: true
+                                text: "开启后单击卡片仅选中，双击或按 Enter 才复制粘贴，减少误触。"
+                                color: window.textMuted
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                        ThemeCheckBox {
+                            id: doubleClickPasteCheckBox
+                            themeTokens: window
+                            text: "启用"
+                            checked: window.doubleClickToPaste
+                            Accessible.name: "双击记录再复制粘贴"
+                            onToggled: {
+                                appSettings.doubleClickToPaste = checked
+                            }
+                        }
+                    }
+                }
+                ThemeCheckBox {
+                    themeTokens: window
+                    text: "显示复制结果轻提示"
+                    checked: appSettings.copyToast
+                    onClicked: appSettings.copyToast = checked
+                }
+            }
+
+            SettingsSection {
+                Layout.fillWidth: true
+                visible: settingsPage.activeSection === "general"
                 heading: "窗口尺寸"
                 description: "Qt 逻辑像素：宽度 " + window.minimumWindowWidth + "–" + window.maximumAllowedWindowWidth
                               + " px，高度 " + window.minimumWindowHeight + "–"
@@ -3196,8 +3613,16 @@ ApplicationWindow {
                 }
             }
 
+            GlassGradientStudio {
+                Layout.fillWidth: true
+                visible: settingsPage.activeSection === "glass"
+                settings: appSettings
+                themeTokens: window
+            }
+
             SettingsSection {
                 Layout.fillWidth: true
+                visible: settingsPage.activeSection === "glass"
                 heading: "外观主题"
                 description: "选择主题配色，或导入自己的主题"
                 iconText: "palette"
@@ -3418,9 +3843,9 @@ ApplicationWindow {
 
             SettingsSection {
                 Layout.fillWidth: true
-                visible: Qt.platform.os === "windows"
+                visible: settingsPage.activeSection === "privacy" && Qt.platform.os === "windows"
                 heading: "全局快捷键"
-                description: "呼出历史面板并控制复制后的粘贴行为"
+                description: "录制呼出历史窗口的组合键"
                 iconText: "keyboard"
                 iconColor: window.accent
                 surfaceColor: window.surface
@@ -3481,65 +3906,13 @@ ApplicationWindow {
                             }
                         }
                     }
-                    Rectangle { Layout.fillWidth: true; height: 1; color: window.line }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 16
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignVCenter
-                            spacing: 3
-                            Text { text: "复制后自动粘贴"; color: window.textMain; font.pixelSize: 12; font.weight: Font.Medium }
-                            Text {
-                                Layout.fillWidth: true
-                                text: "向上一个窗口发送 Ctrl+V，可能替换其中已选中的内容。"
-                                color: window.textMuted
-                                font.pixelSize: 11
-                                wrapMode: Text.Wrap
-                            }
-                        }
-                        ThemeCheckBox {
-                            themeTokens: window
-                            text: "启用"
-                            checked: appSettings.autoPasteIntoPreviousWindow
-                            Accessible.name: "复制后自动粘贴到上一个窗口"
-                            onToggled: appSettings.autoPasteIntoPreviousWindow = checked
-                        }
-                    }
-                    Rectangle { Layout.fillWidth: true; height: 1; color: window.line }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 16
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignVCenter
-                            spacing: 3
-                            Text { text: "双击记录再复制粘贴"; color: window.textMain; font.pixelSize: 12; font.weight: Font.Medium }
-                            Text {
-                                Layout.fillWidth: true
-                                text: "开启后单击卡片仅选中，双击或按 Enter 才复制粘贴，减少误触。"
-                                color: window.textMuted
-                                font.pixelSize: 11
-                                wrapMode: Text.Wrap
-                            }
-                        }
-                        ThemeCheckBox {
-                            id: doubleClickPasteCheckBox
-                            themeTokens: window
-                            text: "启用"
-                            checked: window.doubleClickToPaste
-                            Accessible.name: "双击记录再复制粘贴"
-                            onToggled: {
-                                appSettings.doubleClickToPaste = checked
-                            }
-                        }
-                    }
                 }
             }
 
             SettingsSection {
                 Layout.fillWidth: true
                 id: retentionSection
+                visible: settingsPage.activeSection === "storage"
                 heading: "定时删除"
                 description: "保留近期非收藏记录，收藏始终保留"
                 iconText: "clock"
@@ -3640,6 +4013,7 @@ ApplicationWindow {
             SettingsSection {
                 id: maximumEntriesSection
                 Layout.fillWidth: true
+                visible: settingsPage.activeSection === "storage"
                 heading: "总条目数量上限"
                 description: "默认无限制，开启后清理最旧的非收藏记录"
                 iconText: "layers"
@@ -3717,36 +4091,12 @@ ApplicationWindow {
                             }
                         }
                     }
-                    Rectangle { Layout.fillWidth: true; height: 1; color: window.line }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 16
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignVCenter
-                            spacing: 3
-                            Text { text: "清空全部历史记录"; color: window.dangerColor; font.pixelSize: 12; font.weight: Font.Medium }
-                            Text {
-                                Layout.fillWidth: true
-                                text: "立即删除全部剪贴板历史（包含收藏）及不再引用的图片文件。"
-                                color: window.textMuted
-                                font.pixelSize: 11
-                                wrapMode: Text.Wrap
-                            }
-                        }
-                        SettingsActionButton {
-                            id: clearAllHistoryButton
-                            themeTokens: window
-                            text: "清空历史…"
-                            Accessible.name: "清空全部历史记录"
-                            onClicked: window.openClearDialog()
-                        }
-                    }
                 }
             }
 
             SettingsSection {
                 Layout.fillWidth: true
+                visible: settingsPage.activeSection === "privacy"
                 heading: "剪贴板隐私"
                 description: "暂停期间不记录，恢复时不补录"
                 iconText: "pause"
@@ -3758,6 +4108,7 @@ ApplicationWindow {
                 PrivacyControls {
                     Layout.fillWidth: true
                     capture: clipboardCapture
+                    themeTokens: window
                     preferences: appSettings
                     foreground: window.textMain
                 }
@@ -3765,6 +4116,7 @@ ApplicationWindow {
 
             SettingsSection {
                 Layout.fillWidth: true
+                visible: settingsPage.activeSection === "storage"
                 heading: "数据存储"
                 description: "管理历史、主题、备份与数据目录"
                 iconText: "database"
@@ -3780,10 +4132,10 @@ ApplicationWindow {
                     property var usage: ({})
                     function refreshUsage() { usage = appPaths.storageUsage() }
                     function mib(bytes) { return (Number(bytes || 0) / 1048576).toFixed(2) + " MiB" }
-                    Component.onCompleted: refreshUsage()
                     Timer {
                         interval: 5000
-                        running: storageSection.visible
+                        running: storageSection.visible && settingsWindow.visible
+                        triggeredOnStart: true
                         repeat: true
                         onTriggered: storageSection.refreshUsage()
                     }
@@ -4036,6 +4388,42 @@ ApplicationWindow {
                         wrapMode: Text.Wrap
                     }
                 }
+            }
+            SettingsSection {
+                Layout.fillWidth: true
+                visible: settingsPage.activeSection === "storage"
+                heading: "危险操作"
+                description: "清空后无法撤销"
+                iconText: "trash"
+                iconColor: window.dangerColor
+                surfaceColor: window.surface
+                borderColor: window.dangerColor
+                titleColor: window.dangerColor
+                subtitleColor: window.textMuted
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 16
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 3
+                            Text { text: "清空全部历史记录"; color: window.dangerColor; font.pixelSize: 12; font.weight: Font.Medium }
+                            Text {
+                                Layout.fillWidth: true
+                                text: "立即删除全部剪贴板历史（包含收藏）及不再引用的图片文件。"
+                                color: window.textMuted
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                        SettingsActionButton {
+                            id: clearAllHistoryButton
+                            themeTokens: window
+                            text: "清空历史…"
+                            Accessible.name: "清空全部历史记录"
+                            onClicked: window.openClearDialog()
+                        }
+                    }
             }
             }
         }

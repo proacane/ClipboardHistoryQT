@@ -88,15 +88,42 @@ bool migrateAndReopen(const QString &path)
     CHECK(reopened.setProperty("maximumEntries", 42));
     CHECK(reopened.setProperty("maximumEntries", 42));
     CHECK(changes == 1);
+    CHECK(reopened.glassPreset() == QStringLiteral("aurora"));
+    reopened.setGlassPreset(QStringLiteral("mist"));
+    reopened.setGlassTextMode(QStringLiteral("light"));
+    reopened.setGlassBaseColor(QStringLiteral("#aabbcc"));
+    reopened.setGlassGradientStrength(100);
+    reopened.setGlassOpacity(20);
+    reopened.setGlassPrimaryColor(QStringLiteral("invalid"));
+    CHECK(reopened.glassBaseColor() == QStringLiteral("#AABBCC"));
+    CHECK(reopened.glassGradientStrength() == 60 && reopened.glassOpacity() == 65);
+    CHECK(reopened.glassPrimaryColor() == QStringLiteral("#3B82F6"));
     reopened.setGlobalHotkey(QString());
     reopened.setCustomThemeJson(QString());
 
     AppSettings saved(path);
     CHECK(saved.errorString().isEmpty());
     CHECK(saved.maximumEntries() == 42 && saved.globalHotkey().isEmpty() && saved.customThemeJson().isEmpty());
+    CHECK(saved.glassPreset() == QStringLiteral("mist"));
+    CHECK(saved.glassTextMode() == QStringLiteral("light"));
+    CHECK(saved.glassBaseColor() == QStringLiteral("#AABBCC"));
     QSettings compatibility(path, QSettings::IniFormat);
     CHECK(compatibility.value(QStringLiteral("Appearance/maximumEntries")).toInt() == 1234);
     CHECK(compatibility.value(QStringLiteral("Appearance/customThemeJson")).toString() == migrated.customThemeJson());
+    return true;
+}
+
+bool newGlassDefault(const QString &path)
+{
+    AppSettings fresh(path);
+    CHECK(fresh.errorString().isEmpty());
+    CHECK(fresh.themeMode() == QStringLiteral("液态玻璃"));
+    CHECK(fresh.glassPreset() == QStringLiteral("aurora"));
+    CHECK(fresh.copyToast());
+    fresh.setCopyToast(false);
+    AppSettings reopened(path);
+    CHECK(reopened.themeMode() == QStringLiteral("液态玻璃"));
+    CHECK(!reopened.copyToast());
     return true;
 }
 
@@ -181,7 +208,8 @@ int main(int argc, char **argv)
     quotaRestored.setExcludedApps(QStringLiteral("  Vault.exe;Other.exe  "));
     AppSettings privacy(directory.filePath(QStringLiteral("quota.ini")));
     if (privacy.excludedApps() != QStringLiteral("Vault.exe;Other.exe")) return 1;
-    return migrateAndReopen(directory.filePath(QStringLiteral("old.ini")))
+    return newGlassDefault(directory.filePath(QStringLiteral("fresh.ini")))
+        && migrateAndReopen(directory.filePath(QStringLiteral("old.ini")))
         && validateValues(directory.filePath(QStringLiteral("invalid.ini")))
         && rejectsBadVersions(directory) ? 0 : 1;
 }

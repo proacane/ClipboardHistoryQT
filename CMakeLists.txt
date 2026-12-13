@@ -44,6 +44,9 @@ qt_add_qml_module(ClipboardHistory
         src/ui/PrivacyControls.qml
         src/ui/HistoryImagePreview.qml
         src/ui/ThemePalette.js
+        src/ui/LiquidGlassBackground.qml
+        src/ui/GlassGradientStudio.qml
+        src/ui/LiquidGlassSegmentBar.qml
 )
 
 target_sources(ClipboardHistory

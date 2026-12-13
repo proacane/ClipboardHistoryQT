@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QKeySequence>
 #include <QSettings>
+#include <QRegularExpression>
 #include <algorithm>
 #include <limits>
 
@@ -72,7 +73,7 @@ bool parseGlobalHotkey(const QString &text, QKeyCombination *combination)
 }
 
 const std::array<AppSettings::Setting, AppSettings::FieldCount> AppSettings::definitions_ = {{
-    {"Appearance", "themeMode", QStringLiteral("暗色")},
+    {"Appearance", "themeMode", QStringLiteral("液态玻璃")},
     {"Appearance", "selectedImportedThemeId", QString()},
     {"ThemeMigration", "importedThemesJson", QStringLiteral("[]")},
     {"ThemeMigration", "customThemeJson", QString()},
@@ -90,6 +91,15 @@ const std::array<AppSettings::Setting, AppSettings::FieldCount> AppSettings::def
     {"Retention", "retentionHours", 0},
     {"Retention", "maximumStorageMiB", 0},
     {"Privacy", "excludedApps", QStringLiteral("")},
+    {"Glass", "preset", QStringLiteral("aurora")},
+    {"Glass", "textMode", QStringLiteral("dark")},
+    {"Glass", "baseColor", QStringLiteral("#131722")},
+    {"Glass", "primaryColor", QStringLiteral("#3B82F6")},
+    {"Glass", "blendColor", QStringLiteral("#2DD4BF")},
+    {"Glass", "gradientStrength", 24},
+    {"Glass", "gradientAngle", 135},
+    {"Glass", "opacity", 84},
+    {"Interaction", "copyToast", true},
 }};
 
 AppSettings::AppSettings(const QString &filePath, bool createIfMissing)
@@ -114,8 +124,13 @@ AppSettings::AppSettings(const QString &filePath, bool createIfMissing)
     error_ = readSettingsVersion(settings, version);
     if (!error_.isEmpty())
         return;
+    // Existing profiles without a theme preference retain the previous default.
+    if (info.exists() && !settings.contains(QStringLiteral("Appearance/themeMode")))
+        values_[ThemeMode] = QStringLiteral("暗色");
 
     QVariantMap upgraded;
+    if (!info.exists())
+        upgraded.insert(QStringLiteral("Appearance/themeMode"), values_[ThemeMode]);
     for (std::size_t i = 0; i < definitions_.size(); ++i) {
         const Setting &definition = definitions_[i];
         const QString key = settingKey(definition.category, definition.name);
@@ -195,6 +210,9 @@ QVariant AppSettings::validate(Field field, const QVariant &value)
             if (number >= 0 && number <= HistoryTaskQueue::maxRetentionHours())
                 return int(number);
             return {};
+        case GlassGradientStrength: return int(std::clamp(number, 0LL, 60LL));
+        case GlassGradientAngle: return int(std::clamp(number, 0LL, 360LL));
+        case GlassOpacity: return int(std::clamp(number, 65LL, 98LL));
         default:
             return {};
         }
@@ -204,10 +222,22 @@ QVariant AppSettings::validate(Field field, const QVariant &value)
         return {};
     const QString text = value.toString();
     switch (field) {
+    case GlassPreset:
+        return (text == QStringLiteral("aurora") || text == QStringLiteral("pine")
+                || text == QStringLiteral("amber") || text == QStringLiteral("violet")
+                || text == QStringLiteral("mist") || text == QStringLiteral("ivory")
+                || text == QStringLiteral("custom")) ? QVariant(text) : QVariant();
+    case GlassTextMode:
+        return (text == QStringLiteral("dark") || text == QStringLiteral("light")) ? QVariant(text) : QVariant();
+    case GlassBaseColor:
+    case GlassPrimaryColor:
+    case GlassBlendColor:
+        return QRegularExpression(QStringLiteral("^#[0-9a-fA-F]{6}$")).match(text).hasMatch()
+                   ? QVariant(text.toUpper()) : QVariant();
     case ThemeMode:
         if (text == QStringLiteral("暗色") || text == QStringLiteral("浅色")
             || text == QStringLiteral("北极光") || text == QStringLiteral("蓝色")
-            || text == QStringLiteral("自定义"))
+            || text == QStringLiteral("自定义") || text == QStringLiteral("液态玻璃"))
             return text;
         if (text == QStringLiteral("跟随系统"))
             return QStringLiteral("暗色");
@@ -258,6 +288,49 @@ void AppSettings::setThemeMode(const QString &value)
     if (write(ThemeMode, value))
         emit themeModeChanged();
 }
+
+bool AppSettings::applyGlassPreset(const QVariantMap &preset)
+{
+    auto next = values_;
+    QVariantMap changes;
+    const auto add = [&](Field field, const QVariant &value) {
+        const QVariant validated = validate(field, value);
+        if (!validated.isValid())
+            return false;
+        const auto &definition = definitions_[field];
+        changes.insert(settingKey(definition.category, definition.name), validated);
+        next[field] = validated;
+        return true;
+    };
+    if (!add(ThemeMode, QStringLiteral("液态玻璃"))
+        || !add(GlassPreset, preset.value(QStringLiteral("id")))
+        || !add(GlassTextMode, preset.value(QStringLiteral("mode")))
+        || !add(GlassBaseColor, preset.value(QStringLiteral("base")))
+        || !add(GlassPrimaryColor, preset.value(QStringLiteral("primary")))
+        || !add(GlassBlendColor, preset.value(QStringLiteral("blend")))
+        || !add(GlassGradientStrength, preset.value(QStringLiteral("strength")).toString())
+        || !add(GlassGradientAngle, preset.value(QStringLiteral("angle")).toString())
+        || !add(GlassOpacity, preset.value(QStringLiteral("opacity")).toString())
+        || !error_.isEmpty() || !QFileInfo(filePath_).isFile() || !updateIni(filePath_, changes)) {
+        emit writeFailed(QStringLiteral("无法应用配色，已保留原有设置。"));
+        return false;
+    }
+    const bool changedTheme = next[ThemeMode] != values_[ThemeMode];
+    values_ = next;
+    emit glassChanged();
+    if (changedTheme)
+        emit themeModeChanged();
+    return true;
+}
+
+void AppSettings::setGlassPreset(const QString &value) { if (write(GlassPreset, value)) emit glassChanged(); }
+void AppSettings::setGlassTextMode(const QString &value) { if (write(GlassTextMode, value)) emit glassChanged(); }
+void AppSettings::setGlassBaseColor(const QString &value) { if (write(GlassBaseColor, value)) emit glassChanged(); }
+void AppSettings::setGlassPrimaryColor(const QString &value) { if (write(GlassPrimaryColor, value)) emit glassChanged(); }
+void AppSettings::setGlassBlendColor(const QString &value) { if (write(GlassBlendColor, value)) emit glassChanged(); }
+void AppSettings::setGlassGradientStrength(int value) { if (write(GlassGradientStrength, value)) emit glassChanged(); }
+void AppSettings::setGlassGradientAngle(int value) { if (write(GlassGradientAngle, value)) emit glassChanged(); }
+void AppSettings::setGlassOpacity(int value) { if (write(GlassOpacity, value)) emit glassChanged(); }
 
 void AppSettings::setSelectedImportedThemeId(const QString &value)
 {
@@ -334,6 +407,12 @@ void AppSettings::setAutoPasteIntoPreviousWindow(bool value)
 {
     if (write(AutoPasteIntoPreviousWindow, value))
         emit autoPasteIntoPreviousWindowChanged();
+}
+
+void AppSettings::setCopyToast(bool value)
+{
+    if (write(CopyToast, value))
+        emit copyToastChanged();
 }
 
 void AppSettings::setDoubleClickToPaste(bool value)

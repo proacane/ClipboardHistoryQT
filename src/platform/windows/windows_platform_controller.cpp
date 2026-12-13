@@ -613,7 +613,6 @@ void WindowsPlatformController::processTrayMessage(quintptr message, quintptr da
         case trayPauseCommand: emit pauseToggleRequested(); break;
         case trayPinCommand: emit pinToggleRequested(); break;
         case traySettingsCommand:
-            showWindow();
             emit settingsRequested();
             break;
         case trayQuitCommand: quit(); break;

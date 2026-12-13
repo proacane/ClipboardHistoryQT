@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QImageReader>
 #include <QStringList>
 #include <QTimeZone>
 
@@ -62,6 +63,32 @@ HistoryModel::HistoryModel(HistoryTaskQueue *queue, QString imagesDirectory, QOb
     });
     connect(&m_sourceWatcher, &QFileSystemWatcher::directoryChanged,
             this, &HistoryModel::onSourceDirectoryChanged);
+}
+
+static QString imageDescription(const QUrl &imageUrl)
+{
+    if (!imageUrl.isLocalFile()) return {};
+    const QFileInfo file(imageUrl.toLocalFile());
+    if (!file.isFile()) return {};
+    QImageReader reader(file.absoluteFilePath());
+    const QSize size = reader.size(); // Header only; do not decode pixels on the GUI thread.
+    if (!size.isValid()) return {};
+    const QString format = QString::fromLatin1(reader.format()).toUpper();
+    const double mib = double(file.size()) / (1024.0 * 1024.0);
+    return QStringLiteral("%1×%2 · %3 · %4 MiB")
+        .arg(size.width()).arg(size.height()).arg(format).arg(QString::number(mib, 'f', 2));
+}
+
+void HistoryModel::requestImageMetadata(qint64 entryId, const QUrl &imageUrl)
+{
+    metadataPool_.setMaxThreadCount(1);
+    metadataPool_.clear();
+    metadataPool_.start([this, entryId, imageUrl] {
+        const auto description = imageDescription(imageUrl);
+        QMetaObject::invokeMethod(this, [this, entryId, description] {
+            emit imageMetadataReady(entryId, description);
+        }, Qt::QueuedConnection);
+    });
 }
 
 void HistoryModel::setMaximumEntries(int maximum)

@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: root
+    required property var themeTokens
     required property var capture
     required property var preferences
     required property color foreground
@@ -14,13 +15,15 @@ ColumnLayout {
         spacing: 6
         Repeater {
             model: [5, 30, 60]
-            Button {
+            SettingsActionButton {
+                themeTokens: root.themeTokens
                 required property int modelData
                 text: "暂停 " + modelData + " 分钟"
                 onClicked: root.capture.pauseFor(modelData)
             }
         }
-        Button {
+        SettingsActionButton {
+                themeTokens: root.themeTokens
             text: "恢复监听"
             enabled: root.capture.paused
             onClicked: root.capture.setPaused(false)
@@ -35,6 +38,13 @@ ColumnLayout {
     TextField {
         Layout.fillWidth: true
         Accessible.name: "排除应用"
+        color: root.foreground
+        placeholderTextColor: root.themeTokens.textMuted
+        background: Rectangle {
+            radius: 8
+            color: root.themeTokens.inputSurface
+            border.color: parent.activeFocus ? root.themeTokens.accent : root.themeTokens.line
+        }
         maximumLength: 4096
         placeholderText: "例如 Vault.exe;PrivateNotes.exe"
         text: root.preferences.excludedApps

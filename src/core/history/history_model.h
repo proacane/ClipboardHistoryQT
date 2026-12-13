@@ -10,6 +10,7 @@
 #include <QSet>
 #include <QStringList>
 #include <QUrl>
+#include <QThreadPool>
 #include <QVector>
 
 namespace ClipboardHistory::Core {
@@ -59,6 +60,7 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void copyItem(int row, bool plainText = false);
     Q_INVOKABLE void loadEntry(qint64 id);
+    Q_INVOKABLE void requestImageMetadata(qint64 entryId, const QUrl &imageUrl);
     Q_INVOKABLE void setFilter(const QString &search, const QString &kind);
     Q_INVOKABLE void setFavorite(int row, bool favorite);
     Q_INVOKABLE bool setNoteById(qint64 id, const QString &note);
@@ -68,6 +70,7 @@ public:
     Q_INVOKABLE bool importLegacyDatabase(const QString &databaseFilePath);
 
 signals:
+    void imageMetadataReady(qint64 entryId, const QString &description);
     void noteSaveFinished(qint64 id, bool success);
     void maximumEntriesChanged();
     void retentionHoursChanged();
@@ -98,6 +101,7 @@ private slots:
     void onSourceDirectoryChanged(const QString &path);
 
 private:
+    QThreadPool metadataPool_;
     void setLoading(bool loading);
     void setHasError(bool hasError);
     void setTotalCount(qint64 count);
