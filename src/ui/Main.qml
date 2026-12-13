@@ -681,23 +681,24 @@ ApplicationWindow {
     readonly property bool nordMode: themeMode === "北极光" || themeMode === "蓝色"
     readonly property bool customMode: themeMode === "自定义"
     readonly property var activeThemePalette: window.currentCustomThemePalette()
-    readonly property color page: customMode ? activeThemePalette.page : themeMode === "浅色" ? "#F3F4F6" : nordMode ? "#262B35" : "#111315"
-    readonly property color surface: customMode ? activeThemePalette.surface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#2F3643" : "#191C20"
-    readonly property color sidebarSurface: customMode ? activeThemePalette.sidebarSurface : themeMode === "浅色" ? "#FAFAFB" : nordMode ? "#2A303C" : "#15171A"
-    readonly property color rowSurface: customMode ? activeThemePalette.rowSurface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#2F3643" : "#181B1F"
-    readonly property color line: customMode ? activeThemePalette.line : themeMode === "浅色" ? "#E5E7EB" : nordMode ? "#3D4657" : "#262A30"
-    readonly property color textMain: customMode ? activeThemePalette.textMain : themeMode === "浅色" ? "#111827" : nordMode ? "#ECEFF4" : "#EDEDEF"
-    readonly property color textMuted: customMode ? activeThemePalette.textMuted : themeMode === "浅色" ? "#6B7280" : nordMode ? "#AEB7C6" : "#8A8F98"
-    readonly property color accent: customMode ? activeThemePalette.accent : themeMode === "浅色" ? "#2563EB" : nordMode ? "#88C0D0" : "#4C8BF5"
-    readonly property color selectedRow: customMode ? activeThemePalette.selectedRow : themeMode === "浅色" ? "#EFF6FF" : nordMode ? "#394252" : "#1E2530"
+    readonly property bool quickLayout: themeMode === "暗色"
+    readonly property color page: customMode ? activeThemePalette.page : themeMode === "浅色" ? "#F3F4F6" : nordMode ? "#262B35" : quickLayout ? "#171b22" : "#111315"
+    readonly property color surface: customMode ? activeThemePalette.surface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#2F3643" : quickLayout ? "#1b2028" : "#191C20"
+    readonly property color sidebarSurface: customMode ? activeThemePalette.sidebarSurface : themeMode === "浅色" ? "#FAFAFB" : nordMode ? "#2A303C" : quickLayout ? "#171b22" : "#15171A"
+    readonly property color rowSurface: customMode ? activeThemePalette.rowSurface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#2F3643" : quickLayout ? "#171b22" : "#181B1F"
+    readonly property color line: customMode ? activeThemePalette.line : themeMode === "浅色" ? "#E5E7EB" : nordMode ? "#3D4657" : quickLayout ? "#303b40" : "#262A30"
+    readonly property color textMain: customMode ? activeThemePalette.textMain : themeMode === "浅色" ? "#111827" : nordMode ? "#ECEFF4" : quickLayout ? "#e7f0ed" : "#EDEDEF"
+    readonly property color textMuted: customMode ? activeThemePalette.textMuted : themeMode === "浅色" ? "#6B7280" : nordMode ? "#AEB7C6" : quickLayout ? "#9badaa" : "#8A8F98"
+    readonly property color accent: customMode ? activeThemePalette.accent : themeMode === "浅色" ? "#2563EB" : nordMode ? "#88C0D0" : quickLayout ? "#76e5cb" : "#4C8BF5"
+    readonly property color selectedRow: customMode ? activeThemePalette.selectedRow : themeMode === "浅色" ? "#EFF6FF" : nordMode ? "#394252" : quickLayout ? "#21393d" : "#1E2530"
     readonly property color selectedText: customMode ? activeThemePalette.selectedText : textMain
-    readonly property color inputSurface: customMode ? activeThemePalette.inputSurface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#232831" : "#16181C"
-    readonly property color tileSurface: customMode ? activeThemePalette.tileSurface : themeMode === "浅色" ? "#EEF0F3" : nordMode ? "#3A4252" : "#22262C"
-    readonly property color tagSurface: customMode ? activeThemePalette.tagSurface : themeMode === "浅色" ? "#ECEEF2" : nordMode ? "#353D4C" : "#1D2026"
+    readonly property color inputSurface: customMode ? activeThemePalette.inputSurface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#232831" : quickLayout ? "#202831" : "#16181C"
+    readonly property color tileSurface: customMode ? activeThemePalette.tileSurface : themeMode === "浅色" ? "#EEF0F3" : nordMode ? "#3A4252" : quickLayout ? "#253036" : "#22262C"
+    readonly property color tagSurface: customMode ? activeThemePalette.tagSurface : themeMode === "浅色" ? "#ECEEF2" : nordMode ? "#353D4C" : quickLayout ? "#29363a" : "#1D2026"
     readonly property color dangerColor: customMode ? activeThemePalette.danger : themeMode === "浅色" ? "#DC2626" : "#F87171"
     readonly property color dangerSurface: customMode ? activeThemePalette.dangerSurface : themeMode === "浅色" ? "#FEE2E2" : "#2D1B1E"
     readonly property color favoriteColor: customMode ? activeThemePalette.favorite : themeMode === "浅色" ? "#D97706" : "#F5B942"
-    readonly property color onAccent: customMode ? activeThemePalette.onAccent : (nordMode ? "#1E232B" : "#FFFFFF")
+    readonly property color onAccent: customMode ? activeThemePalette.onAccent : (nordMode ? "#1E232B" : quickLayout ? "#17332d" : "#FFFFFF")
 
     Connections {
         target: appSettings
@@ -1289,18 +1290,18 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.leftMargin: window.compactLayout ? 12 : 16
             Layout.rightMargin: window.compactLayout ? 12 : 16
-            Layout.topMargin: 12
-            Layout.bottomMargin: 10
-            spacing: 10
+            Layout.topMargin: window.quickLayout ? 8 : 12
+            Layout.bottomMargin: window.quickLayout ? 6 : 10
+            spacing: window.quickLayout ? 6 : 10
 
             TextField {
                 id: searchField
                 Layout.fillWidth: true
-                Layout.preferredHeight: 40
+                Layout.preferredHeight: window.quickLayout ? 34 : 40
                 placeholderText: "搜索历史、note:备注、type:image…"
                 onTextEdited: searchTimer.restart()
-                leftPadding: 38
-                rightPadding: 48
+                leftPadding: window.quickLayout ? 34 : 38
+                rightPadding: window.quickLayout ? 34 : 48
                 font.pixelSize: 13
                 color: window.textMain
                 placeholderTextColor: window.textMuted
@@ -1336,10 +1337,10 @@ ApplicationWindow {
                     }
                 }
                 background: Rectangle {
-                    radius: 10
+                    radius: window.quickLayout ? 5 : 10
                     color: window.inputSurface
                     border.color: searchField.activeFocus ? window.accent : window.line
-                    border.width: searchField.activeFocus ? 1.5 : 1
+                    border.width: searchField.activeFocus ? 1 : (window.quickLayout ? 0 : 1)
                     VectorIcon {
                         anchors.left: parent.left
                         anchors.leftMargin: 12
@@ -1376,7 +1377,7 @@ ApplicationWindow {
                         }
                     }
                     Rectangle {
-                        visible: searchField.text.length === 0
+                        visible: !window.quickLayout && searchField.text.length === 0
                         anchors.right: parent.right
                         anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
@@ -1398,15 +1399,15 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 34
-                radius: 9
-                color: window.tagSurface
+                Layout.preferredHeight: window.quickLayout ? 32 : 34
+                radius: window.quickLayout ? 0 : 9
+                color: window.quickLayout ? "transparent" : window.tagSurface
 
                 GridLayout {
                     anchors.fill: parent
-                    anchors.margins: 3
+                    anchors.margins: window.quickLayout ? 0 : 3
                     columns: 6
-                    columnSpacing: 2
+                    columnSpacing: window.quickLayout ? 0 : 2
                     rowSpacing: 2
                     Repeater {
                         id: categoryRepeater
@@ -1449,12 +1450,23 @@ ApplicationWindow {
                             }
 
                             background: Rectangle {
-                                radius: 7
-                                color: categoryButton.checked ? window.surface
-                                       : (categoryButton.hovered ? Qt.rgba(window.textMain.r, window.textMain.g, window.textMain.b, 0.05) : "transparent")
-                                border.color: categoryButton.checked ? window.line
-                                              : (categoryButton.activeFocus ? window.accent : "transparent")
-                                border.width: categoryButton.checked || categoryButton.activeFocus ? 1 : 0
+                                radius: window.quickLayout ? 0 : 7
+                                color: window.quickLayout
+                                       ? (categoryButton.hovered ? Qt.rgba(window.textMain.r, window.textMain.g, window.textMain.b, 0.05) : "transparent")
+                                       : (categoryButton.checked ? window.surface
+                                          : (categoryButton.hovered ? Qt.rgba(window.textMain.r, window.textMain.g, window.textMain.b, 0.05) : "transparent"))
+                                border.color: window.quickLayout ? "transparent"
+                                              : (categoryButton.checked ? window.line
+                                                 : (categoryButton.activeFocus ? window.accent : "transparent"))
+                                border.width: window.quickLayout ? 0 : (categoryButton.checked || categoryButton.activeFocus ? 1 : 0)
+                                Rectangle {
+                                    visible: window.quickLayout && categoryButton.checked
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    height: 2
+                                    color: window.accent
+                                }
                             }
 
                             onClicked: {
@@ -1487,11 +1499,11 @@ ApplicationWindow {
             clip: true
             model: historyModel
             cacheBuffer: 0 // Avoid cancelling incubating offscreen delegates after a filter reset.
-            leftMargin: window.compactLayout ? 12 : 16
-            rightMargin: window.compactLayout ? 12 : 16
-            Layout.topMargin: 8
-            Layout.bottomMargin: 8
-            spacing: 6
+            leftMargin: window.quickLayout ? 8 : (window.compactLayout ? 12 : 16)
+            rightMargin: window.quickLayout ? 8 : (window.compactLayout ? 12 : 16)
+            Layout.topMargin: window.quickLayout ? 2 : 8
+            Layout.bottomMargin: window.quickLayout ? 2 : 8
+            spacing: window.quickLayout ? 0 : 6
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             WheelHandler {
@@ -1554,12 +1566,16 @@ ApplicationWindow {
                 required property var entryId
 
                 readonly property bool expanded: window.expandedEntryId === entryId
-                readonly property bool canExpand: expandable || entryTitle.truncated || kind === "图片"
+                readonly property bool canExpand: kind === "图片"
+                    ? imagePreview.status === Image.Ready && imagePreview.implicitHeight > previewLimit
+                    : expandable || entryTitle.truncated || clipText.includes("\n")
+                readonly property int previewLimit: Math.max(84, Math.min(124, Math.round(width * 0.21)))
+                readonly property bool compactRow: window.quickLayout && !expanded
                 readonly property bool pendingRemoved: window.pendingDeleteEntryId === entryId
 
                 visible: !pendingRemoved
                 width: clipList.width - clipList.leftMargin - clipList.rightMargin
-                height: pendingRemoved ? 0 : entryLayout.implicitHeight + 16
+                height: pendingRemoved ? 0 : Math.max(entryLayout.implicitHeight, compactRow ? 28 : 0) + (window.quickLayout ? 12 : 16)
                 color: "transparent"
                 border.color: "transparent"
                 Accessible.role: Accessible.Button
@@ -1568,13 +1584,14 @@ ApplicationWindow {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: 10
-                    color: ListView.isCurrentItem ? window.selectedRow
+                    radius: window.quickLayout ? 0 : 10
+                    color: entryCard.ListView.isCurrentItem ? window.selectedRow
                            : (cardHover.hovered ? window.tileSurface : window.rowSurface)
-                    border.color: ListView.isCurrentItem
-                                  ? Qt.rgba(window.accent.r, window.accent.g, window.accent.b, 0.45)
-                                  : (cardHover.hovered ? window.line : Qt.rgba(window.line.r, window.line.g, window.line.b, 0.7))
-                    border.width: 1
+                    border.color: window.quickLayout ? "transparent"
+                                  : (ListView.isCurrentItem
+                                     ? Qt.rgba(window.accent.r, window.accent.g, window.accent.b, 0.45)
+                                     : (cardHover.hovered ? window.line : Qt.rgba(window.line.r, window.line.g, window.line.b, 0.7)))
+                    border.width: window.quickLayout ? 0 : 1
 
                     Rectangle {
                         visible: entryCard.ListView.isCurrentItem
@@ -1587,6 +1604,24 @@ ApplicationWindow {
                         color: window.accent
                     }
                 }
+                Rectangle {
+                    visible: window.quickLayout
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    color: window.line
+                }
+                VectorIcon {
+                    visible: window.quickLayout && kind === "图片"
+                    anchors.left: parent.left
+                    anchors.leftMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: window.kindIconName(kind)
+                    iconSize: 15
+                    iconColor: window.kindAccent(kind)
+                }
+
                 HoverHandler { id: cardHover }
 
                 TapHandler {
@@ -1624,29 +1659,29 @@ ApplicationWindow {
                 ColumnLayout {
                     id: entryLayout
                     anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 10
-                    anchors.topMargin: 8
-                    anchors.bottomMargin: 8
-                    spacing: 6
+                    anchors.leftMargin: window.quickLayout ? 8 : 12
+                    anchors.rightMargin: entryCard.compactRow ? 142 : (window.quickLayout ? 8 : 10)
+                    anchors.topMargin: window.quickLayout ? 6 : 8
+                    anchors.bottomMargin: window.quickLayout ? 6 : 8
+                    spacing: window.quickLayout ? 3 : 6
 
                     RowLayout {
                         id: entryHeader
-                        visible: !expanded
+                        visible: !expanded && (!window.quickLayout || kind !== "图片")
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: window.quickLayout ? 7 : 10
 
                         Rectangle {
-                            Layout.preferredWidth: 28
-                            Layout.preferredHeight: 28
-                            Layout.alignment: Qt.AlignTop
+                            Layout.preferredWidth: window.quickLayout ? 20 : 28
+                            Layout.preferredHeight: window.quickLayout ? 20 : 28
+                            Layout.alignment: Qt.AlignVCenter
                             Layout.topMargin: 1
-                            radius: 8
-                            color: window.kindTint(kind)
+                            radius: window.quickLayout ? 0 : 8
+                            color: window.quickLayout ? "transparent" : window.kindTint(kind)
                             VectorIcon {
                                 anchors.centerIn: parent
                                 iconName: window.kindIconName(kind)
-                                iconSize: 14
+                                iconSize: window.quickLayout ? 15 : 14
                                 iconColor: window.kindAccent(kind)
                             }
                         }
@@ -1661,21 +1696,23 @@ ApplicationWindow {
                                 Text {
                                     id: entryTitle
                                     Layout.fillWidth: true
-                                    text: searchField.text.trim().length > 0
-                                          ? window.highlightedPreview(clipText, searchField.text)
-                                          : clipText
-                                    textFormat: searchField.text.trim().length > 0 ? Text.RichText : Text.PlainText
+                                    text: window.quickLayout ? clipText
+                                          : (searchField.text.trim().length > 0
+                                             ? window.highlightedPreview(clipText, searchField.text)
+                                             : clipText)
+                                    textFormat: window.quickLayout ? Text.PlainText
+                                                : (searchField.text.trim().length > 0 ? Text.RichText : Text.PlainText)
                                     color: ListView.isCurrentItem ? window.selectedText : window.textMain
                                     font.pixelSize: 13
                                     font.weight: Font.Normal
                                     lineHeight: 1.44
                                     lineHeightMode: Text.ProportionalHeight
-                                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                                    wrapMode: window.quickLayout ? Text.NoWrap : Text.WrapAtWordBoundaryOrAnywhere
                                     elide: Text.ElideRight
-                                    maximumLineCount: 2
+                                    maximumLineCount: window.quickLayout ? 1 : 2
                                 }
                                 Text {
-                                    visible: index < 9 && !window.compactLayout
+                                    visible: !window.quickLayout && index < 9 && !window.compactLayout
                                     Layout.alignment: Qt.AlignTop
                                     Layout.topMargin: 2
                                     text: String(index + 1)
@@ -1687,6 +1724,7 @@ ApplicationWindow {
                                 Rectangle {
                                     Layout.alignment: Qt.AlignTop
                                     Layout.topMargin: 1
+                                    visible: !window.quickLayout
                                     Layout.preferredWidth: kindLabel.implicitWidth + 10
                                     Layout.preferredHeight: 18
                                     radius: 5
@@ -1726,15 +1764,15 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 10
                         Rectangle {
-                            Layout.preferredWidth: 28
-                            Layout.preferredHeight: 28
+                            Layout.preferredWidth: window.quickLayout ? 20 : 28
+                            Layout.preferredHeight: window.quickLayout ? 20 : 28
                             Layout.alignment: Qt.AlignTop
-                            radius: 8
-                            color: window.kindTint(kind)
+                            radius: window.quickLayout ? 0 : 8
+                            color: window.quickLayout ? "transparent" : window.kindTint(kind)
                             VectorIcon {
                                 anchors.centerIn: parent
                                 iconName: window.kindIconName(kind)
-                                iconSize: 14
+                                iconSize: window.quickLayout ? 15 : 14
                                 iconColor: window.kindAccent(kind)
                             }
                             TapHandler {
@@ -1775,17 +1813,17 @@ ApplicationWindow {
                         id: imagePreviewArea
                         visible: kind === "图片"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: visible
-                            ? (expanded && imagePreview.status === Image.Ready
-                               ? Math.max(180, imagePreview.implicitHeight) : 96)
-                            : 0
+                        Layout.leftMargin: window.quickLayout ? 27 : 0
+                        Layout.preferredHeight: expanded && imagePreview.status === Image.Ready
+                            ? imagePreview.implicitHeight
+                            : Math.min(entryCard.previewLimit, imagePreview.implicitHeight || entryCard.previewLimit)
                         clip: true
                         HistoryImagePreview {
                             id: imagePreview
                             anchors.left: parent.left
                             anchors.top: parent.top
                             width: parent.width
-                            height: expanded && status === Image.Ready ? implicitHeight : parent.height
+                            height: expanded ? parent.height : entryCard.previewLimit + 1
                             expanded: entryCard.expanded
                             imageFile: imageUrl
                             onStatusChanged: if (status === Image.Error) window.showStatusMessage("图片文件已丢失，无法预览。")
@@ -1803,7 +1841,7 @@ ApplicationWindow {
                         id: notePreviewBanner
                         visible: note.length > 0
                         Layout.fillWidth: true
-                        Layout.leftMargin: 38
+                        Layout.leftMargin: window.quickLayout ? 27 : 38
                         Layout.rightMargin: 4
                         implicitHeight: notePreviewRow.implicitHeight + 8
                         radius: 6
@@ -1861,7 +1899,9 @@ ApplicationWindow {
 
                     Item {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 26
+                        id: footerArea
+                        visible: !entryCard.compactRow
+                        Layout.preferredHeight: window.quickLayout ? 22 : 26
                         RowLayout {
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
@@ -1897,7 +1937,7 @@ ApplicationWindow {
                         ToolButton {
                             id: expandToggleButton
                             anchors.centerIn: parent
-                            visible: expanded || canExpand
+                            visible: !window.quickLayout && (expanded || canExpand)
                             Accessible.name: expanded ? "收起完整内容" : "展开完整内容"
                             implicitWidth: 64
                             implicitHeight: 24
@@ -1918,17 +1958,20 @@ ApplicationWindow {
                             onClicked: window.toggleEntry(entryId, kind)
                         }
                         RowLayout {
+                            parent: entryCard.compactRow ? entryCard : footerArea
                             anchors.right: parent.right
+                            anchors.rightMargin: entryCard.compactRow ? (inlineExpandButton.visible ? 6 : 32) : 0
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 2
                             Text {
+                                visible: !entryCard.compactRow || !cardHover.hovered
                                 text: time
                                 color: window.textMuted
                                 font.pixelSize: 11
                                 Layout.rightMargin: 4
                             }
                             ToolButton {
-                                visible: kind === "链接" && Qt.platform.os === "windows" && (cardHover.hovered || entryCard.ListView.isCurrentItem)
+                                visible: kind === "链接" && Qt.platform.os === "windows" && (cardHover.hovered || (!entryCard.compactRow && entryCard.ListView.isCurrentItem))
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 ToolTip.visible: hovered
@@ -1950,7 +1993,7 @@ ApplicationWindow {
                                 }
                             }
                             ToolButton {
-                                visible: kind === "文件" && !sourceMissing && Qt.platform.os === "windows" && (cardHover.hovered || entryCard.ListView.isCurrentItem)
+                                visible: kind === "文件" && !sourceMissing && Qt.platform.os === "windows" && (cardHover.hovered || (!entryCard.compactRow && entryCard.ListView.isCurrentItem))
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 ToolTip.visible: hovered
@@ -1972,7 +2015,7 @@ ApplicationWindow {
                                 }
                             }
                             ToolButton {
-                                visible: appSettings.autoPasteIntoPreviousWindow && !sourceMissing && (cardHover.hovered || entryCard.ListView.isCurrentItem)
+                                visible: appSettings.autoPasteIntoPreviousWindow && !sourceMissing && (cardHover.hovered || (!entryCard.compactRow && entryCard.ListView.isCurrentItem))
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 ToolTip.visible: hovered
@@ -1992,7 +2035,7 @@ ApplicationWindow {
                             }
                             ToolButton {
                                 id: noteButton
-                                visible: note.length > 0 || cardHover.hovered || entryCard.ListView.isCurrentItem
+                                visible: (note.length > 0 && !entryCard.compactRow) || cardHover.hovered || (!entryCard.compactRow && entryCard.ListView.isCurrentItem)
                                 ToolTip.visible: hovered
                                 ToolTip.delay: 400
                                 ToolTip.text: note.length > 0 ? "编辑备注 (F2)" : "添加备注 (F2)"
@@ -2012,7 +2055,7 @@ ApplicationWindow {
                             }
                             ToolButton {
                                 id: favoriteButton
-                                visible: favorite || cardHover.hovered || entryCard.ListView.isCurrentItem
+                                visible: window.quickLayout || favorite || cardHover.hovered || (!entryCard.compactRow && entryCard.ListView.isCurrentItem)
                                 ToolTip.visible: hovered
                                 ToolTip.delay: 400
                                 ToolTip.text: favorite ? "取消收藏" : "收藏"
@@ -2032,8 +2075,32 @@ ApplicationWindow {
                                 onClicked: historyModel.setFavorite(index, !favorite)
                             }
                             ToolButton {
+                                id: inlineExpandButton
+                                visible: window.quickLayout && (expanded || canExpand)
+                                implicitWidth: 24
+                                implicitHeight: 24
+                                ToolTip.visible: hovered
+                                ToolTip.delay: 400
+                                ToolTip.text: expanded ? "收起完整内容" : "展开完整内容"
+                                Accessible.name: ToolTip.text
+                                contentItem: Text {
+                                    text: "⌄"
+                                    rotation: expanded ? 180 : 0
+                                    bottomPadding: 5
+                                    color: inlineExpandButton.hovered ? window.accent : window.textMuted
+                                    font.pixelSize: 17
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                background: Rectangle {
+                                    radius: 4
+                                    color: inlineExpandButton.hovered ? window.tagSurface : "transparent"
+                                }
+                                onClicked: window.toggleEntry(entryId, kind)
+                            }
+                            ToolButton {
                                 id: deleteButton
-                                visible: cardHover.hovered || entryCard.ListView.isCurrentItem
+                                visible: !entryCard.compactRow && (cardHover.hovered || entryCard.ListView.isCurrentItem)
                                 ToolTip.visible: hovered
                                 ToolTip.delay: 400
                                 ToolTip.text: favorite ? "删除收藏记录（需确认）" : "删除记录 (Del)"
@@ -2120,14 +2187,15 @@ ApplicationWindow {
                 anchors.rightMargin: 16
                 Text {
                     Layout.fillWidth: true
-                    text: window.historyMessage.length > 0 ? window.historyMessage :
-                          historyModel.totalCount < 0 ? "正在读取记录总数…" : "共 " + historyModel.totalCount + " 条"
+                    text: historyModel.totalCount < 0 ? "正在读取记录总数…" : "共 " + historyModel.totalCount + " 条"
                     color: window.historyMessage.length > 0 ? window.accent : window.textMuted
                     font.pixelSize: 11
                     elide: Text.ElideRight
                 }
                 Text {
-                    text: window.compactLayout
+                    Layout.maximumWidth: parent.width * 0.72
+                    elide: Text.ElideRight
+                    text: window.historyMessage.length > 0 ? window.historyMessage : window.compactLayout
                           ? "Enter 粘贴 · Esc 隐藏"
                           : "Enter 粘贴 · Shift+Enter 仅复制 · Alt+1~9 快贴 · Esc 隐藏"
                     color: window.textMuted
