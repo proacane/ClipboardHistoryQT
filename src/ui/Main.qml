@@ -894,6 +894,7 @@ ApplicationWindow {
 
     Menu {
         id: entryContextMenu
+        objectName: "entryContextMenu"
         property int targetIndex: -1
         property var targetEntryId: 0
         property string targetKind: ""
@@ -1638,22 +1639,29 @@ ApplicationWindow {
                     }
                 }
 
+                function openContextMenu(localPoint) {
+                    clipList.currentIndex = index
+                    entryContextMenu.targetIndex = index
+                    entryContextMenu.targetEntryId = entryId
+                    entryContextMenu.targetKind = kind
+                    entryContextMenu.targetText = clipText
+                    entryContextMenu.targetNote = note
+                    entryContextMenu.targetFavorite = favorite
+                    entryContextMenu.targetCanExpand = canExpand
+                    entryContextMenu.targetExpanded = expanded
+                    entryContextMenu.targetSourceMissing = sourceMissing
+                    const position = entryCard.mapToItem(window.contentItem,
+                        localPoint ? localPoint.x : entryCard.width / 2,
+                        localPoint ? localPoint.y : entryCard.height / 2)
+                    entryContextMenu.x = Math.max(0, Math.min(position.x, window.width - 196))
+                    entryContextMenu.y = Math.max(0, Math.min(position.y, window.height - entryContextMenu.implicitHeight))
+                    entryContextMenu.popup()
+                }
+
                 MouseArea {
                     anchors.fill: parent
                     acceptedButtons: Qt.RightButton
-                    onClicked: function(mouse) {
-                        clipList.currentIndex = index
-                        entryContextMenu.targetIndex = index
-                        entryContextMenu.targetEntryId = entryId
-                        entryContextMenu.targetKind = kind
-                        entryContextMenu.targetText = clipText
-                        entryContextMenu.targetNote = note
-                        entryContextMenu.targetFavorite = favorite
-                        entryContextMenu.targetCanExpand = canExpand
-                        entryContextMenu.targetExpanded = expanded
-                        entryContextMenu.targetSourceMissing = sourceMissing
-                        entryContextMenu.popup()
-                    }
+                    onClicked: function(mouse) { entryCard.openContextMenu(Qt.point(mouse.x, mouse.y)) }
                 }
 
                 ColumnLayout {
@@ -1781,6 +1789,7 @@ ApplicationWindow {
                         }
                         ScrollView {
                             id: expandedTextScroll
+                            objectName: "expandedTextScroll"
                             Layout.fillWidth: true
                             Layout.preferredHeight: Math.min(300, Math.max(48, expandedText.implicitHeight))
                             clip: true
@@ -1790,21 +1799,36 @@ ApplicationWindow {
                             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                             ScrollBar.vertical.policy: ScrollBar.AsNeeded
                             background: null
-                            TextEdit {
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: entryCard.openContextMenu(
+                                    expandedTextScroll.mapToItem(entryCard, point.position.x, point.position.y))
+                            }
+                            Text {
                                 id: expandedText
+                                objectName: "expandedText"
                                 width: expandedTextScroll.availableWidth
-                                readOnly: true
-                                selectByMouse: true
                                 padding: 0
                                 text: window.expandedEntryLoadFailed ? "完整内容读取失败，请收起后重试。" :
                                       (window.expandedEntryText.length > 0 ? window.expandedEntryText : "正在加载完整内容…")
-                                textFormat: TextEdit.PlainText
+                                textFormat: Text.PlainText
                                 color: entryTitle.color
                                 font: entryTitle.font
-                                selectionColor: window.accent
-                                selectedTextColor: window.onAccent
-                                wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
+                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                                 Accessible.role: Accessible.StaticText
+                                TapHandler {
+                                    acceptedButtons: Qt.LeftButton
+                                    onTapped: {
+                                        clipList.currentIndex = index
+                                        if (!appSettings.doubleClickToPaste)
+                                            window.triggerCopyAt(index, false)
+                                    }
+                                    onDoubleTapped: {
+                                        clipList.currentIndex = index
+                                        if (appSettings.doubleClickToPaste)
+                                            window.triggerCopyAt(index, false)
+                                    }
+                                }
                             }
                         }
                     }
@@ -2895,6 +2919,7 @@ ApplicationWindow {
 
             ScrollView {
                 id: settingsScroll
+                objectName: "settingsScroll"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 padding: 20
@@ -3080,6 +3105,56 @@ ApplicationWindow {
                 borderColor: window.line
                 titleColor: window.textMain
                 subtitleColor: window.textMuted
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 14
+                    Item {
+                        Layout.preferredWidth: 158
+                        Layout.preferredHeight: 84
+                        readonly property real previewScale: Math.min(145 / Math.max(1, window.width),
+                                                                       68 / Math.max(1, window.height))
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Math.max(28, window.width * parent.previewScale)
+                            height: Math.max(28, window.height * parent.previewScale)
+                            radius: 5
+                            color: window.inputSurface
+                            border.color: window.accent
+                            Rectangle {
+                                anchors.top: parent.top
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: 8
+                                radius: 4
+                                color: window.tagSurface
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                anchors.topMargin: 15
+                                color: window.selectedRow
+                                opacity: 0.7
+                            }
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: Math.round(window.width) + " × " + Math.round(window.height) + " px"
+                            color: window.textMain
+                            font.pixelSize: 14
+                            font.bold: true
+                        }
+                        Text {
+                            text: window.resolutionLocked ? "尺寸已锁定" : "拖动窗口可调整，尺寸会自动保存"
+                            color: window.textMuted
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                            Layout.fillWidth: true
+                        }
+                    }
+                }
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -3837,19 +3912,15 @@ ApplicationWindow {
                         repeat: true
                         onTriggered: storageSection.refreshUsage()
                     }
-                    Text {
+                    StorageUsageOverview {
                         Layout.fillWidth: true
-                        text: storageSection.usage.ok
-                            ? "历史占用：" + storageSection.mib(storageSection.usage.historyBytes)
-                              + "（数据库及日志 " + storageSection.mib(storageSection.usage.databaseBytes)
-                              + "，图片 " + storageSection.mib(storageSection.usage.imageBytes) + "）"
-                              + "\n缩略图：磁盘 " + storageSection.mib(storageSection.usage.thumbnailDiskBytes)
-                              + " / 64 MiB；内存 " + storageSection.mib(storageSection.usage.thumbnailMemoryBytes) + " / 16 MiB"
-                              + "\n所在磁盘可用：" + storageSection.mib(storageSection.usage.availableBytes)
-                            : "尚未取得存储占用。"
-                        color: window.textMuted
-                        font.pixelSize: 11
-                        wrapMode: Text.Wrap
+                        usage: storageSection.usage
+                        textColor: window.textMain
+                        mutedColor: window.textMuted
+                        trackColor: window.tagSurface
+                        databaseColor: window.accent
+                        imageColor: window.favoriteColor
+                        cacheColor: window.kindAccent("文件")
                     }
                     Text {
                         Layout.fillWidth: true
