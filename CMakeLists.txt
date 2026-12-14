@@ -43,7 +43,6 @@ qt_add_qml_module(ClipboardHistory
         src/ui/VectorIcon.qml
         src/ui/PrivacyControls.qml
         src/ui/HistoryImagePreview.qml
-        src/ui/ThemePalette.js
         src/ui/LiquidGlassBackground.qml
         src/ui/GlassGradientStudio.qml
         src/ui/LiquidGlassSegmentBar.qml
@@ -100,7 +99,7 @@ if(WIN32)
     )
     target_sources(ClipboardHistory PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/app_icon.rc")
     target_include_directories(ClipboardHistory PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/resources")
-    target_link_libraries(ClipboardHistory PRIVATE Qt6::Network user32 shell32 advapi32)
+    target_link_libraries(ClipboardHistory PRIVATE Qt6::Network user32 shell32 advapi32 dwmapi)
 endif()
 
 target_sources(ClipboardHistory PRIVATE resources/app_icons.qrc)

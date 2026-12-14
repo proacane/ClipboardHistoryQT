@@ -3,7 +3,8 @@ import QtQuick.Shapes
 
 Item {
     id: glass
-    property real corner: 10
+    property real corner: 16
+    property bool backdropActive: false
     property color baseColor: "#131722"
     property color primaryColor: "#3B82F6"
     property color blendColor: "#2DD4BF"
@@ -11,14 +12,15 @@ Item {
     property int angle: 135
     property int opacityPercent: 84
     readonly property real gradientRadians: angle * Math.PI / 180
-    readonly property real gradientCos: Math.cos(gradientRadians)
-    readonly property real gradientSin: Math.sin(gradientRadians)
+    readonly property real gradientCos: Math.sin(gradientRadians)
+    readonly property real gradientSin: -Math.cos(gradientRadians)
     readonly property real gradientRadius: (Math.abs(gradientCos) * width + Math.abs(gradientSin) * height) / 2
 
     Rectangle {
         anchors.fill: parent
         radius: glass.corner
         color: glass.baseColor
+        opacity: glass.backdropActive ? glass.opacityPercent / 100 : 1
     }
     Shape {
         anchors.fill: parent
@@ -31,7 +33,8 @@ Item {
                 x2: glass.width / 2 + glass.gradientCos * glass.gradientRadius
                 y2: glass.height / 2 + glass.gradientSin * glass.gradientRadius
                 GradientStop { position: 0; color: glass.primaryColor }
-                GradientStop { position: 1; color: glass.blendColor }
+                GradientStop { position: 0.48; color: "transparent" }
+                GradientStop { position: 1; color: Qt.alpha(glass.blendColor, 0.85) }
             }
             startX: glass.corner; startY: 0
             PathLine { x: glass.width - glass.corner; y: 0 }
@@ -47,7 +50,13 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: glass.corner
-        color: glass.baseColor
-        opacity: (glass.opacityPercent - 65) / 100
+        color: "transparent"
+        border.color: "#32ffffff"
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.max(0, parent.width - 2 * glass.corner)
+            height: 1
+            color: "#22ffffff"
+        }
     }
 }

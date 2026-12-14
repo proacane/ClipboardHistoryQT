@@ -43,6 +43,9 @@ Item {
     width: iconSize
     height: iconSize
 
+    // Rasterize only on the software backend, which can paint paths past a ListView clip.
+    layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
+
     Shape {
         width: 24
         height: 24

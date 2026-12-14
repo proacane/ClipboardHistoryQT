@@ -4,12 +4,12 @@ import QtQuick.Layouts
 import QtQuick.Window
 import QtQuick.Shapes
 import QtQuick.Dialogs
-import "ThemePalette.js" as ThemePalette
+
 
 ApplicationWindow {
     id: window
 
-    width: 580
+    width: 600
     height: 660
     minimumWidth: resolutionLocked ? lockedWindowWidth : minimumWindowWidth
     maximumWidth: resolutionLocked ? lockedWindowWidth : maximumAllowedWindowWidth
@@ -43,7 +43,7 @@ ApplicationWindow {
         if (!active && window.autoHideOnBlur && !window.alwaysOnTop
                 && Qt.platform.os === "windows" && windowsPlatform.trayAvailable
                 && !hotkeyErrorDialog.visible && !closeChoiceDialog.visible
-                && !importThemeNameDialog.visible && !entryContextMenu.visible && !noteEditorDialog.visible
+                && !entryContextMenu.visible && !noteEditorDialog.visible
                 && !(deleteDialogLoader.item && deleteDialogLoader.item.visible)
                 && !(clearDialogLoader.item && clearDialogLoader.item.visible)
                 && !(importDialogLoader.item && importDialogLoader.item.visible)) {
@@ -52,14 +52,7 @@ ApplicationWindow {
         }
     }
 
-    readonly property string themeMode: appSettings.themeMode
-    property var customThemePalette: ThemePalette.custom
-    property string customThemeName: "自定义主题"
-    property var importedThemes: []
-    property var pendingImportedTheme: null
-    readonly property string importedThemesJson: appSettings.importedThemesJson
-    readonly property string selectedImportedThemeId: appSettings.selectedImportedThemeId
-    property string themeImportMessage: ""
+
     property string storageError: ""
     property bool storageErrorIsFailure: false
     property string pendingStorageDirectory: appPaths.currentDataDirectory
@@ -151,39 +144,6 @@ ApplicationWindow {
         clipList.currentIndex = index
         window.suppressNextAutoPaste = !!copyOnly
         historyModel.copyItem(index, !!plainText)
-    }
-
-    function escapeHtml(text) {
-        return text.replace(/&/g, "&amp;")
-                   .replace(/</g, "&lt;")
-                   .replace(/>/g, "&gt;")
-                   .replace(/"/g, "&quot;")
-                   .replace(/'/g, "&#39;")
-    }
-
-    function highlightedPreview(rawText, query) {
-        const trimmed = query ? query.trim() : ""
-        if (trimmed.length === 0)
-            return window.escapeHtml(rawText)
-        const lowerSource = rawText.toLowerCase()
-        const lowerQuery = trimmed.toLowerCase()
-        let result = ""
-        let pos = 0
-        let matchIndex = lowerSource.indexOf(lowerQuery, pos)
-        const bg = window.themeMode === "浅色" ? "#FEF08A" : window.accent
-        const fg = window.themeMode === "浅色" ? "#0F172A" : window.onAccent
-        while (matchIndex >= 0) {
-            if (matchIndex > pos)
-                result += window.escapeHtml(rawText.slice(pos, matchIndex))
-            result += "<span style=\"background-color:" + bg + ";color:" + fg + ";\">"
-                    + window.escapeHtml(rawText.slice(matchIndex, matchIndex + trimmed.length))
-                    + "</span>"
-            pos = matchIndex + trimmed.length
-            matchIndex = lowerSource.indexOf(lowerQuery, pos)
-        }
-        if (pos < rawText.length)
-            result += window.escapeHtml(rawText.slice(pos))
-        return result
     }
 
     function focusHistoryOnActivate() {
@@ -323,279 +283,19 @@ ApplicationWindow {
         noteEditorDialog.open()
     }
 
-    function categoryIconName(category) {
-        const names = { "全部": "all", "文本": "text", "链接": "link", "文件": "file", "图片": "image", "收藏": "star" }
-        return names[category] || "text"
-    }
-
     function kindIconName(kind) {
         const names = { "文本": "text", "链接": "link", "文件": "file", "图片": "image" }
         return names[kind] || "text"
     }
 
-    function categorySymbol(category) {
-        const symbols = { "全部": "▦", "文本": "T", "链接": "↗", "文件": "▤", "图片": "▧", "收藏": "★" }
-        return symbols[category] || "•"
-    }
-
-    function parseCustomTheme(jsonText) {
-        if (typeof jsonText !== "string" || jsonText.length === 0 || jsonText.length > 65536)
-            return { ok: false, error: "主题文件为空或过大。" }
-
-        let source
-        try {
-            source = JSON.parse(jsonText)
-        } catch (error) {
-            return { ok: false, error: "主题 JSON 格式错误。" }
-        }
-        if (!source || typeof source !== "object" || Array.isArray(source))
-            return { ok: false, error: "主题内容必须是 JSON 对象。" }
-
-        const colorKeys = ["page", "surface", "sidebarSurface", "rowSurface", "line", "textMain",
-                           "textMuted", "accent", "selectedRow", "selectedText", "inputSurface",
-                           "tileSurface", "tagSurface", "danger", "dangerSurface", "favorite", "onAccent"]
-        const allowedKeys = colorKeys.concat(["name", "kindAccent", "kindTint"])
-        for (const key of Object.keys(source)) {
-            if (allowedKeys.indexOf(key) < 0)
-                return { ok: false, error: "未知主题字段：" + key }
-        }
-        for (const key of ["page", "surface", "textMain", "accent"]) {
-            if (!Object.prototype.hasOwnProperty.call(source, key) || typeof source[key] !== "string"
-                    || !/^#[0-9a-fA-F]{6}$/.test(source[key]))
-                return { ok: false, error: "必须提供 page、surface、textMain 和 accent 四个 #RRGGBB 颜色。" }
-        }
-
-        const palette = JSON.parse(JSON.stringify(ThemePalette.custom))
-        for (const key of colorKeys) {
-            if (source[key] === undefined)
-                continue
-            if (typeof source[key] !== "string" || !/^#[0-9a-fA-F]{6}$/.test(source[key]))
-                return { ok: false, error: key + " 必须是 #RRGGBB 颜色。" }
-            palette[key] = source[key]
-        }
-        const kinds = ["文本", "链接", "文件", "图片"]
-        for (const key of ["kindAccent", "kindTint"]) {
-            if (source[key] === undefined)
-                continue
-            if (!source[key] || typeof source[key] !== "object" || Array.isArray(source[key]))
-                return { ok: false, error: key + " 必须是按内容类型填写的颜色对象。" }
-            for (const kind of Object.keys(source[key])) {
-                if (kinds.indexOf(kind) < 0 || typeof source[key][kind] !== "string"
-                        || !/^#[0-9a-fA-F]{6}$/.test(source[key][kind]))
-                    return { ok: false, error: key + " 中存在无效的类型或颜色。" }
-                palette[key][kind] = source[key][kind]
-            }
-        }
-        if (source.name !== undefined && (typeof source.name !== "string" || source.name.trim().length === 0
-                                          || source.name.length > 48))
-            return { ok: false, error: "主题名称需为 1 到 48 个字符。" }
-        return { ok: true, palette: palette, name: source.name ? source.name.trim() : "自定义主题" }
-    }
-
-    function parseImportedThemes(jsonText) {
-        if (typeof jsonText !== "string")
-            return { ok: false, error: "已保存的导入主题列表无效。" }
-        if (jsonText.length === 0)
-            return { ok: true, themes: [] }
-
-        let source
-        try {
-            source = JSON.parse(jsonText)
-        } catch (error) {
-            return { ok: false, error: "已保存的导入主题列表不是有效 JSON。" }
-        }
-        if (!Array.isArray(source))
-            return { ok: false, error: "已保存的导入主题列表必须是数组。" }
-
-        const themes = []
-        const ids = []
-        for (const entry of source) {
-            if (!entry || typeof entry !== "object" || typeof entry.id !== "string"
-                    || entry.id.length === 0 || entry.id.length > 64 || ids.indexOf(entry.id) >= 0
-                    || typeof entry.name !== "string" || !entry.palette
-                    || typeof entry.palette !== "object" || Array.isArray(entry.palette))
-                return { ok: false, error: "已保存的导入主题列表包含无效条目。" }
-            const parsed = window.parseCustomTheme(JSON.stringify(
-                Object.assign({}, entry.palette, { name: entry.name })))
-            if (!parsed.ok)
-                return { ok: false, error: "已保存主题“" + entry.name + "”无效：" + parsed.error }
-            ids.push(entry.id)
-            themes.push({ id: entry.id, name: parsed.name, palette: parsed.palette })
-        }
-        return { ok: true, themes: themes }
-    }
-
-    function loadImportedThemes() {
-        const files = appPaths.readImportedThemeFiles()
-        const themes = []
-        const ids = []
-        const messages = window.themeImportMessage.length > 0 ? [window.themeImportMessage] : []
-        if (files.ok) {
-            for (const file of files.themes) {
-                const parsed = window.parseCustomTheme(file.json)
-                if (!parsed.ok) {
-                    messages.push(file.id + ".json：" + parsed.error)
-                    continue
-                }
-                ids.push(file.id)
-                themes.push({ id: file.id, name: parsed.name, palette: parsed.palette })
-            }
-            for (const error of files.errors)
-                messages.push(error)
-        } else {
-            messages.push(files.error)
-        }
-
-        const legacy = window.parseImportedThemes(window.importedThemesJson)
-        if (legacy.ok) {
-            let migrated = true
-            for (const theme of legacy.themes) {
-                const saved = appPaths.saveImportedThemeFile(theme.id,
-                    JSON.stringify(Object.assign({}, theme.palette, { name: theme.name })))
-                if (!saved.ok) {
-                    migrated = false
-                    messages.push("迁移主题“" + theme.name + "”失败：" + saved.error)
-                }
-                if (ids.indexOf(theme.id) < 0) {
-                    ids.push(theme.id)
-                    themes.push(theme)
-                }
-            }
-            if (migrated && legacy.themes.length > 0)
-                appSettings.importedThemesJson = "[]"
-        } else {
-            messages.push(legacy.error)
-        }
-        window.importedThemes = themes
-        if (window.selectedImportedThemeId.length > 0 && ids.indexOf(window.selectedImportedThemeId) < 0)
-            messages.push("已选择的导入主题文件缺失或无效，请恢复文件或选择其他主题。")
-        if (messages.length > 0)
-            window.themeImportMessage = messages.join("\n")
-    }
-
-    function importCustomTheme(jsonText) {
-        const result = window.parseCustomTheme(jsonText)
-        if (!result.ok) {
-            window.themeImportMessage = result.error
-            return false
-        }
-        window.pendingImportedTheme = result
-        importThemeNameDialog.suggestedName = result.name
-        window.themeImportMessage = ""
-        importThemeNameDialog.open()
-        return true
-    }
-
-    function addImportedTheme(name) {
-        const importedName = typeof name === "string" ? name.trim() : ""
-        if (importedName.length === 0 || importedName.length > 48) {
-            window.themeImportMessage = "主题名称需为 1 到 48 个字符。"
-            return false
-        }
-        if (!window.pendingImportedTheme) {
-            window.themeImportMessage = "请重新选择要导入的主题文件。"
-            return false
-        }
-        const id = "theme-" + Date.now() + "-" + (window.importedThemes.length + 1)
-        const entry = {
-            id: id,
-            name: importedName,
-            palette: JSON.parse(JSON.stringify(window.pendingImportedTheme.palette))
-        }
-        const saved = appPaths.saveImportedThemeFile(id,
-            JSON.stringify(Object.assign({}, entry.palette, { name: importedName })))
-        if (!saved.ok) {
-            window.themeImportMessage = saved.error
-            return false
-        }
-        const themes = window.importedThemes.concat([entry])
-        window.importedThemes = themes
-        appSettings.selectedImportedThemeId = id
-        appSettings.themeMode = "自定义"
-        window.themeImportMessage = "已添加主题“" + importedName + "”，可在上方主题列表切换。"
-        window.pendingImportedTheme = null
-        return true
-    }
-
-    function themeOptions() {
-        const options = [
-            { id: "液态玻璃", name: "液态玻璃", palette: window.themePreviewColors("液态玻璃") },
-            { id: "暗色", name: "暗色", palette: window.themePreviewColors("暗色") },
-            { id: "浅色", name: "浅色", palette: window.themePreviewColors("浅色") },
-            { id: "北极光", name: "北极光", palette: window.themePreviewColors("北极光") },
-            { id: "custom", name: window.customThemeName, palette: window.customThemePalette }
-        ]
-        for (const theme of window.importedThemes)
-            options.push({ id: "imported:" + theme.id, name: theme.name, palette: theme.palette })
-        return options
-    }
-
-    function themeIsSelected(id) {
-        if (id.indexOf("imported:") === 0)
-            return window.themeMode === "自定义" && window.selectedImportedThemeId === id.substring(9)
-        if (id === "custom")
-            return window.themeMode === "自定义" && window.selectedImportedThemeId.length === 0
-        return window.themeMode === id || (id === "北极光" && window.themeMode === "蓝色")
-    }
-
-    function selectThemeOption(id) {
-        if (id.indexOf("imported:") === 0) {
-            appSettings.selectedImportedThemeId = id.substring(9)
-            appSettings.themeMode = "自定义"
-        } else {
-            appSettings.selectedImportedThemeId = ""
-            appSettings.themeMode = id === "custom" ? "自定义" : id
-        }
-    }
-
-    function currentCustomThemePalette() {
-        for (const theme of window.importedThemes) {
-            if (theme.id === window.selectedImportedThemeId)
-                return theme.palette
-        }
-        return window.customThemePalette
-    }
-
-    function themePreviewColors(name) {
-        if (name === "custom")
-            return window.customThemePalette
-        if (name.indexOf("imported:") === 0) {
-            for (const theme of window.importedThemes) {
-                if (theme.id === name.substring(9))
-                    return theme.palette
-            }
-            return window.customThemePalette
-        }
-        if (name === "浅色")
-            return { page: "#F3F4F6", surface: "#FFFFFF", sidebarSurface: "#FAFAFB", line: "#E5E7EB",
-                     textMain: "#111827", textMuted: "#6B7280", accent: "#2563EB", onAccent: "#FFFFFF", inputSurface: "#FFFFFF" }
-        if (name === "液态玻璃")
-            return { page: appSettings.glassBaseColor, surface: appSettings.glassBaseColor,
-                     sidebarSurface: appSettings.glassBaseColor, line: "#4B5563",
-                     textMain: appSettings.glassTextMode === "light" ? "#111827" : "#F5F7FA",
-                     textMuted: "#9CA3AF", accent: appSettings.glassPrimaryColor,
-                     onAccent: "#FFFFFF", inputSurface: appSettings.glassBaseColor }
-        if (name === "北极光")
-            return { page: "#262B35", surface: "#2F3643", sidebarSurface: "#2A303C", line: "#3D4657",
-                     textMain: "#ECEFF4", textMuted: "#AEB7C6", accent: "#88C0D0", onAccent: "#1E232B", inputSurface: "#232831" }
-        return { page: "#111315", surface: "#191C20", sidebarSurface: "#15171A", line: "#262A30",
-                 textMain: "#EDEDEF", textMuted: "#8A8F98", accent: "#4C8BF5", onAccent: "#FFFFFF", inputSurface: "#16181C" }
-    }
-
     function kindAccent(kind) {
-        if (window.themeMode === "自定义")
-            return window.activeThemePalette.kindAccent[kind] || window.activeThemePalette.accent
-        if (window.themeMode === "浅色" || window.glassLight)
+        if (window.glassLight)
             return ({ "文本": "#047857", "链接": "#0369A1", "文件": "#7C3AED", "图片": "#B45309" })[kind] || window.accent
-        return ({ "文本": "#10B981", "链接": "#38BDF8", "文件": "#A78BFA", "图片": "#F59E0B" })[kind] || window.accent
+        return ({ "文本": "#49baff", "链接": "#38BDF8", "文件": "#A78BFA", "图片": "#F59E0B" })[kind] || window.accent
     }
 
     function kindTint(kind) {
-        if (window.themeMode === "自定义")
-            return window.activeThemePalette.kindTint[kind] || window.activeThemePalette.tagSurface
-        if (window.themeMode === "浅色" || window.glassLight)
-            return ({ "文本": "#D1FAE5", "链接": "#E0F2FE", "文件": "#F3E8FF", "图片": "#FEF3C7" })[kind] || window.tagSurface
-        return ({ "文本": "#102F2A", "链接": "#102B3B", "文件": "#291E3D", "图片": "#3B2B16" })[kind] || window.tagSurface
+        return Qt.alpha(window.kindAccent(kind), 0.14)
     }
 
     function capturedKeyName(key) {
@@ -733,29 +433,49 @@ ApplicationWindow {
         return true
     }
 
-    readonly property bool nordMode: themeMode === "北极光" || themeMode === "蓝色"
-    readonly property bool customMode: themeMode === "自定义"
-    readonly property bool glassMode: themeMode === "液态玻璃"
-    readonly property bool glassLight: glassMode && appSettings.glassTextMode === "light"
-    readonly property var activeThemePalette: window.currentCustomThemePalette()
-    readonly property bool quickLayout: themeMode === "暗色" || glassMode
-    readonly property color page: glassMode ? appSettings.glassBaseColor : customMode ? activeThemePalette.page : themeMode === "浅色" ? "#F3F4F6" : nordMode ? "#262B35" : quickLayout ? "#171b22" : "#111315"
-    readonly property color surface: glassMode ? Qt.tint(page, Qt.rgba(1, 1, 1, glassLight ? 0.72 : 0.08)) : customMode ? activeThemePalette.surface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#2F3643" : quickLayout ? "#1b2028" : "#191C20"
-    readonly property color sidebarSurface: glassMode ? surface : customMode ? activeThemePalette.sidebarSurface : themeMode === "浅色" ? "#FAFAFB" : nordMode ? "#2A303C" : quickLayout ? "#171b22" : "#15171A"
-    readonly property color rowSurface: glassMode ? "transparent" : customMode ? activeThemePalette.rowSurface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#2F3643" : quickLayout ? "#171b22" : "#181B1F"
-    readonly property color line: glassMode ? (glassLight ? "#CBD4E1" : "#39465A") : customMode ? activeThemePalette.line : themeMode === "浅色" ? "#E5E7EB" : nordMode ? "#3D4657" : quickLayout ? "#303b40" : "#262A30"
-    readonly property color textMain: glassMode ? (glassLight ? "#111827" : "#F5F7FA") : customMode ? activeThemePalette.textMain : themeMode === "浅色" ? "#111827" : nordMode ? "#ECEFF4" : quickLayout ? "#e7f0ed" : "#EDEDEF"
-    readonly property color textMuted: glassMode ? (glassLight ? "#43536B" : "#B5C3D7") : customMode ? activeThemePalette.textMuted : themeMode === "浅色" ? "#6B7280" : nordMode ? "#AEB7C6" : quickLayout ? "#9badaa" : "#8A8F98"
-    readonly property color accent: glassMode ? appSettings.glassPrimaryColor : customMode ? activeThemePalette.accent : themeMode === "浅色" ? "#2563EB" : nordMode ? "#88C0D0" : quickLayout ? "#76e5cb" : "#4C8BF5"
-    readonly property color selectedRow: glassMode ? Qt.rgba(accent.r, accent.g, accent.b, glassLight ? 0.13 : 0.22) : customMode ? activeThemePalette.selectedRow : themeMode === "浅色" ? "#EFF6FF" : nordMode ? "#394252" : quickLayout ? "#21393d" : "#1E2530"
-    readonly property color selectedText: customMode ? activeThemePalette.selectedText : textMain
-    readonly property color inputSurface: glassMode ? (glassLight ? "#F8FAFF" : "#192335") : customMode ? activeThemePalette.inputSurface : themeMode === "浅色" ? "#FFFFFF" : nordMode ? "#232831" : quickLayout ? "#202831" : "#16181C"
-    readonly property color tileSurface: glassMode ? (glassLight ? "#E5EBF5" : "#314058") : customMode ? activeThemePalette.tileSurface : themeMode === "浅色" ? "#EEF0F3" : nordMode ? "#3A4252" : quickLayout ? "#253036" : "#22262C"
-    readonly property color tagSurface: glassMode ? (glassLight ? "#DFE7F3" : "#354259") : customMode ? activeThemePalette.tagSurface : themeMode === "浅色" ? "#ECEEF2" : nordMode ? "#353D4C" : quickLayout ? "#29363a" : "#1D2026"
-    readonly property color dangerColor: glassMode ? (glassLight ? "#B62338" : "#FF9198") : customMode ? activeThemePalette.danger : themeMode === "浅色" ? "#DC2626" : "#F87171"
-    readonly property color dangerSurface: glassMode ? (glassLight ? "#FFE2E4" : "#492431") : customMode ? activeThemePalette.dangerSurface : themeMode === "浅色" ? "#FEE2E2" : "#2D1B1E"
-    readonly property color favoriteColor: glassMode ? (glassLight ? "#A35C00" : "#FFD16A") : customMode ? activeThemePalette.favorite : themeMode === "浅色" ? "#D97706" : "#F5B942"
-    readonly property color onAccent: glassMode ? "#FFFFFF" : customMode ? activeThemePalette.onAccent : (nordMode ? "#1E232B" : quickLayout ? "#17332d" : "#FFFFFF")
+    readonly property bool glassLight: appSettings.glassTextMode === "light"
+    readonly property color page: appSettings.glassBaseColor
+    readonly property color surface: glassLight ? "#f7f9fd" : "#202838"
+    readonly property color sidebarSurface: glassLight ? "#40ffffff" : "#20000000"
+    readonly property color cardSurface: glassLight ? "#70ffffff" : "#0fffffff"
+    readonly property color rowSurface: "transparent"
+    readonly property color line: glassLight ? "#200f172a" : "#19ffffff"
+    readonly property color textMain: glassLight ? "#111827" : "#f1f5fc"
+    readonly property color textMuted: glassLight ? "#475569" : "#b0bbcc"
+    readonly property color accent: glassLight ? "#2563eb" : "#509cff"
+    readonly property color selectedRow: Qt.alpha(accent, glassLight ? 0.13 : 0.22)
+    readonly property color inputSurface: glassLight ? "#d9ffffff" : "#6309111c"
+    readonly property color tileSurface: glassLight ? "#85ffffff" : "#14ffffff"
+    readonly property color tagSurface: glassLight ? "#160f172a" : "#1cffffff"
+    readonly property color dangerColor: glassLight ? "#B62338" : "#FF9198"
+    readonly property color dangerSurface: glassLight ? "#FFE2E4" : "#492431"
+    readonly property color favoriteColor: glassLight ? "#A35C00" : "#FFD16A"
+    readonly property color onAccent: Qt.rgba(1, 1, 1, 1)
+    property var glassPreviewValues: ({})
+
+    component WindowGlass: LiquidGlassBackground {
+        objectName: "glassMaterial"
+        required property var host
+        readonly property bool dark: !window.glassLight
+        anchors.fill: parent
+        baseColor: appSettings.glassBaseColor
+        primaryColor: appSettings.glassPrimaryColor
+        blendColor: appSettings.glassBlendColor
+        strength: window.glassPreviewValues.glassGradientStrength ?? appSettings.glassGradientStrength
+        angle: window.glassPreviewValues.glassGradientAngle ?? appSettings.glassGradientAngle
+        opacityPercent: window.glassPreviewValues.glassOpacity ?? appSettings.glassOpacity
+        function refresh() {
+            backdropActive = Qt.platform.os === "windows" && host.visible
+                    && windowsPlatform.enableGlass(host, dark)
+        }
+        Component.onCompleted: Qt.callLater(refresh)
+        onDarkChanged: Qt.callLater(refresh)
+        Connections {
+            target: host
+            function onVisibleChanged() { Qt.callLater(refresh) }
+            function onFlagsChanged() { Qt.callLater(refresh) }
+        }
+    }
 
     Connections {
         target: appSettings
@@ -767,31 +487,7 @@ ApplicationWindow {
         window.height = window.lockedWindowHeight
         window.geometryReady = true
         windowSizeSaveTimer.stop()
-        let legacyTheme = ""
-        if (appSettings.customThemeJson.length > 0) {
-            const savedTheme = window.parseCustomTheme(appSettings.customThemeJson)
-            if (savedTheme.ok)
-                legacyTheme = appSettings.customThemeJson
-            else
-                window.themeImportMessage = "旧自定义主题无效：" + savedTheme.error
-        }
-        const themeFile = appPaths.readCustomThemeFile(legacyTheme)
-        if (themeFile.ok) {
-            if (themeFile.legacyMigrated)
-                appSettings.customThemeJson = ""
-            else if (legacyTheme.length > 0)
-                window.themeImportMessage = "现有自定义主题与旧设置不同，已保留两份内容。"
-            const savedTheme = window.parseCustomTheme(themeFile.json)
-            if (savedTheme.ok) {
-                window.customThemePalette = savedTheme.palette
-                window.customThemeName = savedTheme.name
-            } else {
-                window.themeImportMessage = "自定义主题文件无效：" + savedTheme.error
-            }
-        } else {
-            window.themeImportMessage = themeFile.error
-        }
-        window.loadImportedThemes()
+
         if (Qt.platform.os === "windows") {
             window.hotkeyDraft = appSettings.globalHotkey
             if (appPaths.allowsSystemStartup && appSettings.startWithWindows
@@ -922,7 +618,7 @@ ApplicationWindow {
         sequence: "Escape"
         enabled: !window.hotkeyCaptureActive
                  && !hotkeyErrorDialog.visible && !closeChoiceDialog.visible
-                 && !importThemeNameDialog.visible && !entryContextMenu.visible && !noteEditorDialog.visible
+                 && !entryContextMenu.visible && !noteEditorDialog.visible
                  && !(deleteDialogLoader.item && deleteDialogLoader.item.visible)
                  && !(clearDialogLoader.item && clearDialogLoader.item.visible)
                  && !(importDialogLoader.item && importDialogLoader.item.visible)
@@ -1070,31 +766,14 @@ ApplicationWindow {
         anchors.fill: parent
     }
 
-    Rectangle {
-        z: -1
-        anchors.fill: parent
-        radius: 14
-        color: window.page
-        LiquidGlassBackground {
-            anchors.fill: parent
-            visible: window.glassMode
-            corner: 14
-            baseColor: appSettings.glassBaseColor
-            primaryColor: appSettings.glassPrimaryColor
-            blendColor: appSettings.glassBlendColor
-            strength: appSettings.glassGradientStrength
-            angle: appSettings.glassGradientAngle
-            opacityPercent: appSettings.glassOpacity
-        }
-    }
-
-    Rectangle {
-        z: 10
-        anchors.fill: parent
-        color: "transparent"
-        border.color: window.line
-        border.width: 1
-        radius: 14
+    WindowGlass { host: window; z: -1 }
+    MouseArea {
+        z: 1
+        width: parent.width
+        y: 5
+        height: 7
+        Accessible.name: "拖动窗口"
+        onPressed: window.startSystemMove()
     }
 
     ColumnLayout {
@@ -1105,12 +784,6 @@ ApplicationWindow {
         height: contentArea.height
         spacing: 0
 
-        MouseArea {
-            Layout.fillWidth: true
-            Layout.preferredHeight: window.glassMode ? 12 : (window.quickLayout ? 8 : 12)
-            Accessible.name: "拖动窗口"
-            onPressed: window.startSystemMove()
-        }
 
         Rectangle {
             visible: clipboardCapture.paused
@@ -1153,15 +826,15 @@ ApplicationWindow {
 
         ColumnLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: window.compactLayout ? 12 : 16
-            Layout.rightMargin: window.compactLayout ? 12 : 16
-            Layout.topMargin: window.glassMode ? 0 : (window.quickLayout ? 8 : 12)
-            Layout.bottomMargin: window.quickLayout ? 6 : 10
-            spacing: window.quickLayout ? 6 : 10
+            Layout.leftMargin: 13
+            Layout.rightMargin: 13
+            Layout.bottomMargin: 7
+            spacing: 0
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 5
+                Layout.preferredHeight: 49
+                spacing: 3
             TextField {
                 id: searchField
                 readonly property string syntaxHint: {
@@ -1169,11 +842,11 @@ ApplicationWindow {
                     return match ? match[1] : ""
                 }
                 Layout.fillWidth: true
-                Layout.preferredHeight: window.glassMode ? 46 : (window.quickLayout ? 34 : 40)
-                placeholderText: "搜索历史、note:备注、type:image…"
+                Layout.preferredHeight: 40
+                placeholderText: "搜索历史、note:备注、type:image、is:favorite…"
                 onTextEdited: searchTimer.restart()
-                leftPadding: window.quickLayout ? 34 : 38
-                rightPadding: syntaxHint.length > 0 && window.glassMode ? 116 : (window.quickLayout ? 34 : 48)
+                leftPadding: 26
+                rightPadding: syntaxHint.length > 0 ? 116 : 34
                 font.pixelSize: 13
                 color: window.textMain
                 placeholderTextColor: window.textMuted
@@ -1209,16 +882,19 @@ ApplicationWindow {
                     }
                 }
                 background: Rectangle {
-                    radius: window.glassMode ? 11 : (window.quickLayout ? 5 : 10)
-                    color: window.inputSurface
-                    border.color: searchField.activeFocus ? window.accent : window.line
-                    border.width: searchField.activeFocus ? 1 : (window.quickLayout ? 0 : 1)
+                    color: "transparent"
                     VectorIcon {
                         anchors.left: parent.left
-                        anchors.leftMargin: 12
+                        anchors.leftMargin: 1
                         anchors.verticalCenter: parent.verticalCenter
                         iconName: "search"
                         iconSize: 15
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -5
+                            cursorShape: Qt.SizeAllCursor
+                            onPressed: window.startSystemMove()
+                        }
                         iconColor: searchField.activeFocus ? window.accent : window.textMuted
                     }
                     ToolButton {
@@ -1249,7 +925,7 @@ ApplicationWindow {
                         }
                     }
                     Rectangle {
-                        visible: window.glassMode && searchField.syntaxHint.length > 0
+                        visible: searchField.syntaxHint.length > 0
                         anchors.right: parent.right
                         anchors.rightMargin: searchField.text.length > 0 ? 36 : 8
                         anchors.verticalCenter: parent.verticalCenter
@@ -1265,28 +941,12 @@ ApplicationWindow {
                             color: window.accent
                         }
                     }
-                    Rectangle {
-                        visible: !window.quickLayout && searchField.text.length === 0
-                        anchors.right: parent.right
-                        anchors.rightMargin: 10
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitWidth: escHint.implicitWidth + 10
-                        implicitHeight: 20
-                        radius: 5
-                        color: window.tagSurface
-                        Text {
-                            id: escHint
-                            anchors.centerIn: parent
-                            text: "ESC"
-                            color: window.textMuted
-                            font.family: "Consolas"
-                            font.pixelSize: 10
-                        }
-                    }
+
                 }
             }
+            Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 28; color: window.line }
             Repeater {
-                model: window.glassMode ? ["pause", "pin", "settings", "close"] : []
+                model: ["pause", "pin", "settings", "close"]
                 delegate: ToolButton {
                     required property string modelData
                     Layout.preferredWidth: 28
@@ -1304,7 +964,7 @@ ApplicationWindow {
                         iconColor: modelData === "pin" && window.alwaysOnTop ? window.accent : window.textMuted
                       }
                     }
-                    background: Rectangle { radius: 7; color: parent.hovered ? window.selectedRow : "transparent" }
+                    background: Rectangle { radius: 7; color: parent.hovered || (modelData === "pin" && window.alwaysOnTop) ? window.selectedRow : "transparent" }
                     onClicked: {
                         if (modelData === "pause") clipboardCapture.setPaused(!clipboardCapture.paused)
                         else if (modelData === "pin") appSettings.alwaysOnTop = !appSettings.alwaysOnTop
@@ -1315,10 +975,17 @@ ApplicationWindow {
             }
             }
 
-            LiquidGlassSegmentBar {
-                visible: window.glassMode
+            Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: visible ? 36 : 0
+                Layout.leftMargin: -12
+                Layout.rightMargin: -12
+                Layout.preferredHeight: 1
+                color: window.line
+            }
+            LiquidGlassSegmentBar {
+                Layout.topMargin: 8
+                Layout.fillWidth: true
+                Layout.preferredHeight: 35
                 themeTokens: window
                 currentCategory: window.selectedCategory
                 onCategorySelected: function(category) {
@@ -1327,94 +994,9 @@ ApplicationWindow {
                 }
             }
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: window.quickLayout ? 32 : 34
-                visible: !window.glassMode
-                radius: window.quickLayout ? 0 : 9
-                color: window.quickLayout ? "transparent" : window.tagSurface
 
-                GridLayout {
-                    anchors.fill: parent
-                    anchors.margins: window.quickLayout ? 0 : 3
-                    columns: 6
-                    columnSpacing: window.quickLayout ? 0 : 2
-                    rowSpacing: 2
-                    Repeater {
-                        id: categoryRepeater
-                        model: ["全部", "文本", "链接", "文件", "图片", "收藏"]
-                        delegate: Button {
-                            id: categoryButton
-                            required property string modelData
-                            checkable: true
-                            checked: window.selectedCategory === modelData
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            Layout.minimumWidth: 0
-                            Layout.fillHeight: true
-                            padding: 0
-                            Accessible.name: modelData + (checked ? "，当前分类" : "")
-                            Accessible.description: "筛选" + modelData + "记录"
-
-                            contentItem: Item {
-                                implicitWidth: categoryContentGroup.implicitWidth
-                                implicitHeight: categoryContentGroup.implicitHeight
-                                Row {
-                                    id: categoryContentGroup
-                                    anchors.centerIn: parent
-                                    spacing: window.compactLayout ? 4 : 5
-                                    VectorIcon {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        iconName: window.categoryIconName(categoryButton.modelData)
-                                        iconSize: 13
-                                        iconColor: categoryButton.checked ? window.accent : window.textMuted
-                                        filled: categoryButton.modelData === "收藏" && categoryButton.checked
-                                    }
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: categoryButton.modelData
-                                        color: categoryButton.checked ? window.textMain : window.textMuted
-                                        font.pixelSize: 12
-                                        font.weight: categoryButton.checked ? Font.DemiBold : Font.Normal
-                                    }
-                                }
-                            }
-
-                            background: Rectangle {
-                                radius: window.quickLayout ? 0 : 7
-                                color: window.quickLayout
-                                       ? (categoryButton.hovered ? Qt.rgba(window.textMain.r, window.textMain.g, window.textMain.b, 0.05) : "transparent")
-                                       : (categoryButton.checked ? window.surface
-                                          : (categoryButton.hovered ? Qt.rgba(window.textMain.r, window.textMain.g, window.textMain.b, 0.05) : "transparent"))
-                                border.color: window.quickLayout ? "transparent"
-                                              : (categoryButton.checked ? window.line
-                                                 : (categoryButton.activeFocus ? window.accent : "transparent"))
-                                border.width: window.quickLayout ? 0 : (categoryButton.checked || categoryButton.activeFocus ? 1 : 0)
-                                Rectangle {
-                                    visible: window.quickLayout && categoryButton.checked
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.bottom: parent.bottom
-                                    height: 2
-                                    color: window.accent
-                                }
-                            }
-
-                            onClicked: {
-                                window.selectedCategory = modelData
-                                window.refreshFilteredHistory()
-                            }
-                        }
-                    }
-                }
-            }
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: window.line
-        }
 
         Timer {
             id: searchTimer
@@ -1430,11 +1012,11 @@ ApplicationWindow {
             clip: true
             model: historyModel
             cacheBuffer: 0 // Avoid cancelling incubating offscreen delegates after a filter reset.
-            leftMargin: window.quickLayout ? 8 : (window.compactLayout ? 12 : 16)
-            rightMargin: window.quickLayout ? 8 : (window.compactLayout ? 12 : 16)
-            Layout.topMargin: window.quickLayout ? 2 : 8
-            Layout.bottomMargin: window.quickLayout ? 2 : 8
-            spacing: window.quickLayout ? 0 : 6
+            leftMargin: 9
+            rightMargin: 9
+            Layout.topMargin: 2
+            Layout.bottomMargin: 0
+            spacing: 0
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             WheelHandler {
@@ -1504,19 +1086,17 @@ ApplicationWindow {
                 readonly property bool expandedImage: expanded && kind === "图片"
                 onExpandedImageChanged: if (expandedImage) historyModel.requestImageMetadata(entryId, imageUrl)
                 readonly property bool canExpand: kind === "图片"
-                    ? imagePreview.status === Image.Ready && imagePreview.implicitHeight > previewLimit
+                    ? imagePreview.status === Image.Ready && (imagePreview.tallPreview || imagePreview.implicitWidth > imagePreview.width || imagePreview.implicitHeight > previewLimit)
                     : expandable || entryTitle.truncated || clipText.includes("\n")
-                readonly property int previewLimit: window.glassMode ? (imagePreview.tallPreview ? 96 : 86)
-                    : Math.max(84, Math.min(124, Math.round(width * 0.21)))
+                readonly property int previewLimit: imagePreview.tallPreview ? 96 : 86
                 readonly property bool showActions: !compactRow || cardHover.hovered || entryCard.ListView.isCurrentItem
-                readonly property int actionSpace: 120 + (kind === "链接" || kind === "文件" ? 26 : 0)
-                    + (appSettings.autoPasteIntoPreviousWindow ? 26 : 0)
-                readonly property bool compactRow: window.quickLayout && !expanded
+                readonly property int actionSpace: 134
+                readonly property bool compactRow: !expanded
                 readonly property bool pendingRemoved: window.pendingDeleteEntryId === entryId
 
                 visible: !pendingRemoved
                 width: clipList.width - clipList.leftMargin - clipList.rightMargin
-                height: pendingRemoved ? 0 : Math.max(entryLayout.implicitHeight, compactRow ? 28 : 0) + (window.quickLayout ? 12 : 16)
+                height: pendingRemoved ? 0 : Math.max(entryLayout.implicitHeight, compactRow ? 26 : 0) + 18
                 color: "transparent"
                 border.color: "transparent"
                 Accessible.role: Accessible.Button
@@ -1525,42 +1105,33 @@ ApplicationWindow {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: window.glassMode ? 10 : (window.quickLayout ? 0 : 10)
+                    radius: 10
                     color: entryCard.ListView.isCurrentItem ? window.selectedRow
-                           : (cardHover.hovered ? window.tileSurface : window.rowSurface)
-                    border.color: window.quickLayout ? "transparent"
-                                  : (ListView.isCurrentItem
-                                     ? Qt.rgba(window.accent.r, window.accent.g, window.accent.b, 0.45)
-                                     : (cardHover.hovered ? window.line : Qt.rgba(window.line.r, window.line.g, window.line.b, 0.7)))
-                    border.width: window.quickLayout ? 0 : 1
-
-                    Rectangle {
-                        visible: entryCard.ListView.isCurrentItem
-                        anchors.left: parent.left
-                        anchors.leftMargin: 3
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 3
-                        height: Math.max(16, parent.height - 20)
-                        radius: 2
-                        color: window.accent
-                    }
+                           : cardHover.hovered ? window.tileSurface : "transparent"
+                    border.color: entryCard.ListView.isCurrentItem ? Qt.alpha(window.accent, 0.40)
+                                  : cardHover.hovered ? window.line : "transparent"
                 }
                 Rectangle {
-                    visible: window.quickLayout
+                    visible: !entryCard.showActions
                     anchors.left: parent.left
+                    anchors.leftMargin: 43
                     anchors.right: parent.right
+                    anchors.rightMargin: 12
                     anchors.bottom: parent.bottom
                     height: 1
                     color: window.line
                 }
-                VectorIcon {
-                    visible: window.quickLayout && kind === "图片"
-                    anchors.left: parent.left
-                    anchors.leftMargin: 10
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: window.kindIconName(kind)
-                    iconSize: 15
-                    iconColor: window.kindAccent(kind)
+                Rectangle {
+                    visible: kind === "图片"
+                    x: 11; y: 10
+                    width: 22; height: 22; radius: 6
+                    color: window.kindTint(kind)
+                    VectorIcon {
+                        anchors.centerIn: parent
+                        iconName: "image"
+                        iconSize: 14
+                        iconColor: window.kindAccent(kind)
+                    }
                 }
 
                 HoverHandler { id: cardHover }
@@ -1608,29 +1179,29 @@ ApplicationWindow {
                 ColumnLayout {
                     id: entryLayout
                     anchors.fill: parent
-                    anchors.leftMargin: window.quickLayout ? 8 : 12
-                    anchors.rightMargin: entryCard.compactRow ? entryCard.actionSpace : (window.quickLayout ? 8 : 10)
-                    anchors.topMargin: window.quickLayout ? 6 : 8
-                    anchors.bottomMargin: window.quickLayout ? 6 : 8
-                    spacing: window.quickLayout ? 3 : 6
+                    anchors.leftMargin: 11
+                    anchors.rightMargin: entryCard.compactRow ? entryCard.actionSpace : 11
+                    anchors.topMargin: 9
+                    anchors.bottomMargin: 9
+                    spacing: 4
 
                     RowLayout {
                         id: entryHeader
-                        visible: !expanded && (!window.quickLayout || kind !== "图片")
+                        visible: !expanded && kind !== "图片"
                         Layout.fillWidth: true
-                        spacing: window.quickLayout ? 7 : 10
+                        spacing: 10
 
                         Rectangle {
-                            Layout.preferredWidth: window.quickLayout ? 20 : 28
-                            Layout.preferredHeight: window.quickLayout ? 20 : 28
+                            Layout.preferredWidth: 22
+                            Layout.preferredHeight: 22
                             Layout.alignment: Qt.AlignVCenter
                             Layout.topMargin: 1
-                            radius: window.quickLayout ? 0 : 8
-                            color: window.quickLayout ? "transparent" : window.kindTint(kind)
+                            radius: 6
+                            color: window.kindTint(kind)
                             VectorIcon {
                                 anchors.centerIn: parent
                                 iconName: window.kindIconName(kind)
-                                iconSize: window.quickLayout ? 15 : 14
+                                iconSize: 14
                                 iconColor: window.kindAccent(kind)
                             }
                         }
@@ -1645,48 +1216,17 @@ ApplicationWindow {
                                 Text {
                                     id: entryTitle
                                     Layout.fillWidth: true
-                                    text: window.quickLayout ? clipText
-                                          : (searchField.text.trim().length > 0
-                                             ? window.highlightedPreview(clipText, searchField.text)
-                                             : clipText)
-                                    textFormat: window.quickLayout ? Text.PlainText
-                                                : (searchField.text.trim().length > 0 ? Text.RichText : Text.PlainText)
-                                    color: ListView.isCurrentItem ? window.selectedText : window.textMain
+                                    text: clipText
+                                    textFormat: Text.PlainText
+                                    color: window.textMain
                                     font.pixelSize: 13
-                                    font.weight: Font.Normal
-                                    lineHeight: 1.44
-                                    lineHeightMode: Text.ProportionalHeight
-                                    wrapMode: window.quickLayout ? Text.NoWrap : Text.WrapAtWordBoundaryOrAnywhere
+                                    font.family: kind === "文件" || kind === "链接" ? "Consolas" : window.font.family
+                                    font.weight: Font.DemiBold
+                                    wrapMode: Text.NoWrap
                                     elide: Text.ElideRight
-                                    maximumLineCount: window.quickLayout ? 1 : 2
+                                    maximumLineCount: 1
                                 }
-                                Text {
-                                    visible: !window.quickLayout && !window.glassMode && index < 9 && !window.compactLayout
-                                    Layout.alignment: Qt.AlignTop
-                                    Layout.topMargin: 2
-                                    text: String(index + 1)
-                                    color: window.textMuted
-                                    opacity: 0.45
-                                    font.family: "Consolas"
-                                    font.pixelSize: 11
-                                }
-                                Rectangle {
-                                    Layout.alignment: Qt.AlignTop
-                                    Layout.topMargin: 1
-                                    visible: !window.quickLayout && !window.glassMode
-                                    Layout.preferredWidth: kindLabel.implicitWidth + 10
-                                    Layout.preferredHeight: 18
-                                    radius: 5
-                                    color: window.kindTint(kind)
-                                    Text {
-                                        id: kindLabel
-                                        anchors.centerIn: parent
-                                        text: kind
-                                        color: window.kindAccent(kind)
-                                        font.pixelSize: 10
-                                        font.weight: Font.Medium
-                                    }
-                                }
+
                             }
                             RowLayout {
                                 visible: uses.length > 0 || sourceMissing
@@ -1713,15 +1253,15 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 10
                         Rectangle {
-                            Layout.preferredWidth: window.quickLayout ? 20 : 28
-                            Layout.preferredHeight: window.quickLayout ? 20 : 28
+                            Layout.preferredWidth: 22
+                            Layout.preferredHeight: 22
                             Layout.alignment: Qt.AlignTop
-                            radius: window.quickLayout ? 0 : 8
-                            color: window.quickLayout ? "transparent" : window.kindTint(kind)
+                            radius: 6
+                            color: window.kindTint(kind)
                             VectorIcon {
                                 anchors.centerIn: parent
                                 iconName: window.kindIconName(kind)
-                                iconSize: window.quickLayout ? 15 : 14
+                                iconSize: 14
                                 iconColor: window.kindAccent(kind)
                             }
                             TapHandler {
@@ -1779,14 +1319,13 @@ ApplicationWindow {
                         id: imagePreviewArea
                         visible: kind === "图片"
                         Layout.fillWidth: true
-                        Layout.leftMargin: window.quickLayout ? 27 : 0
+                        Layout.leftMargin: 32
                         Layout.preferredHeight: imagePreview.status === Image.Error ? 44 : expanded && imagePreview.status === Image.Ready
-                            ? (window.glassMode ? Math.min(340, imagePreview.implicitHeight + 16) : imagePreview.implicitHeight)
-                            : Math.max(window.glassMode ? 52 : 0, Math.min(entryCard.previewLimit, imagePreview.implicitHeight || entryCard.previewLimit))
+                            ? Math.min(340, imagePreview.implicitHeight + 16) : entryCard.previewLimit
                         clip: true
                         Rectangle {
                             anchors.fill: parent
-                            visible: window.glassMode && expanded
+                            visible: expanded
                             radius: 9
                             color: window.glassLight ? Qt.rgba(0.06, 0.09, 0.16, 0.045) : Qt.rgba(0, 0, 0, 0.34)
                         }
@@ -1796,33 +1335,33 @@ ApplicationWindow {
                             interactive: entryCard.expanded && contentHeight > height
                             ScrollBar.vertical: ScrollBar { policy: imageScroll.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
                             anchors.fill: parent
-                            anchors.margins: window.glassMode && expanded ? 8 : 0
+                            anchors.margins: expanded ? 8 : 0
                             contentWidth: width
                             contentHeight: expanded ? imagePreview.implicitHeight : height
                             boundsBehavior: Flickable.StopAtBounds
                             clip: true
                         Image {
                             anchors.fill: imagePreview
-                            visible: window.glassMode && imagePreview.status === Image.Ready
+                            visible: expanded && imagePreview.status === Image.Ready
                             fillMode: Image.Tile
                             source: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><path fill="#888" d="M0 0h14v14H0z"/><path fill="#bbb" d="M0 0h7v7H0zM7 7h7v7H7z"/></svg>')
                         }
                         HistoryImagePreview {
                             id: imagePreview
-                            y: expanded ? 0 : Math.max(0, (imagePreviewArea.height - height) / 2)
-                            width: parent.width
-                            height: expanded ? Math.max(parent.height, implicitHeight) : (glassPreview ? implicitHeight : entryCard.previewLimit + 1)
+                            width: expanded ? imageScroll.width : Math.min(imageScroll.width, tallPreview ? 196 :
+                                Math.round(entryCard.previewLimit * implicitWidth / Math.max(1, implicitHeight)))
+                            height: expanded ? undefined : entryCard.previewLimit
                             expanded: entryCard.expanded
                             imageFile: imageUrl
-                            glassPreview: window.glassMode
+                            glassPreview: true
                             onStatusChanged: if (status === Image.Error) window.showStatusMessage("图片文件已丢失，无法预览。")
                         }
                         }
                         Rectangle {
-                            visible: window.glassMode && !expanded && imagePreview.status === Image.Ready
+                            visible: !expanded && imagePreview.status === Image.Ready
                                      && imagePreview.tallPreview
                             anchors.left: parent.left
-                            anchors.right: parent.right
+                            width: imagePreview.width
                             anchors.bottom: parent.bottom
                             height: 24
                             gradient: Gradient {
@@ -1857,35 +1396,21 @@ ApplicationWindow {
                     Rectangle {
                         id: notePreviewBanner
                         visible: note.length > 0
-                        Layout.fillWidth: true
-                        Layout.leftMargin: window.quickLayout ? 27 : 38
-                        Layout.rightMargin: 4
-                        implicitHeight: notePreviewRow.implicitHeight + 8
-                        radius: 6
-                        color: noteBannerHover.hovered
-                               ? Qt.rgba(window.textMain.r, window.textMain.g, window.textMain.b, 0.05)
-                               : "transparent"
-
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.top: parent.top
-                            anchors.bottom: parent.bottom
-                            anchors.topMargin: 4
-                            anchors.bottomMargin: 4
-                            width: 2
-                            radius: 1
-                            color: Qt.rgba(window.accent.r, window.accent.g, window.accent.b,
-                                           noteBannerHover.hovered ? 0.85 : 0.45)
-                        }
-
+                        Layout.leftMargin: 32
+                        Layout.maximumWidth: Math.max(1, entryLayout.width - 36)
+                        implicitWidth: notePreviewRow.implicitWidth + 16
+                        implicitHeight: notePreviewRow.implicitHeight + 4
+                        radius: 5
+                        color: noteBannerHover.hovered ? window.tagSurface : window.cardSurface
+                        border.color: window.line
                         RowLayout {
                             id: notePreviewRow
                             anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 6
-                            anchors.topMargin: 4
-                            anchors.bottomMargin: 4
-                            spacing: 6
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            anchors.topMargin: 2
+                            anchors.bottomMargin: 2
+                            spacing: 4
                             VectorIcon {
                                 Layout.alignment: Qt.AlignTop
                                 Layout.topMargin: 2
@@ -1897,12 +1422,10 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 text: note
                                 color: noteBannerHover.hovered ? window.textMain : window.textMuted
-                                font.pixelSize: 12
+                                font.pixelSize: 11
                                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                                maximumLineCount: expanded ? 12 : (window.glassMode ? 1 : 2)
+                                maximumLineCount: expanded ? 12 : 1
                                 elide: Text.ElideRight
-                                lineHeight: 1.4
-                                lineHeightMode: Text.ProportionalHeight
                             }
                         }
                         HoverHandler {
@@ -1919,26 +1442,29 @@ ApplicationWindow {
                         id: footerArea
                         Rectangle {
                             parent: entryCard
-                            visible: window.glassMode && entryCard.compactRow && entryCard.showActions
+                            visible: entryCard.compactRow && opacity > 0
+                            opacity: entryCard.showActions ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: 100 } }
                             anchors.right: parent.right
-                            anchors.rightMargin: inlineExpandButton.visible ? 3 : 29
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: rowTools.width + 6
-                            height: 30
-                            radius: 15
-                            color: window.surface
+                            anchors.rightMargin: 37
+                            y: 7
+                            width: 82
+                            height: 28
+                            radius: 8
+                            color: window.tagSurface
                             border.color: window.line
                             z: 1
                         }
                         visible: !entryCard.compactRow
-                        Layout.preferredHeight: window.quickLayout ? 22 : 26
+                        Layout.preferredHeight: 26
                         RowLayout {
                             anchors.left: parent.left
+                            width: Math.max(0, footerArea.width - rowTools.width - 6)
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 6
                             Rectangle {
                                 visible: expanded
-                                width: footerKindLabel.implicitWidth + 12
+                                Layout.preferredWidth: footerKindLabel.implicitWidth + 12
                                 height: 18
                                 radius: 5
                                 color: window.kindTint(kind)
@@ -1967,16 +1493,20 @@ ApplicationWindow {
                             Text {
                                 visible: sourceMissing && expanded
                                 text: "源文件已不存在"
+                                elide: Text.ElideRight
                                 color: window.dangerColor
                                 font.pixelSize: 10
                                 Accessible.role: Accessible.AlertMessage
                             }
+                            Item { Layout.fillWidth: true }
                         }
                         RowLayout {
                             parent: entryCard.compactRow ? entryCard : footerArea
                             anchors.right: parent.right
-                            anchors.rightMargin: entryCard.compactRow ? (inlineExpandButton.visible ? 6 : 32) : 0
-                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.rightMargin: entryCard.compactRow ? (inlineExpandButton.visible ? 10 : 36) : 0
+                            anchors.top: entryCard.compactRow ? parent.top : undefined
+                            anchors.topMargin: 9
+                            anchors.verticalCenter: entryCard.compactRow ? undefined : parent.verticalCenter
                             id: rowTools
                             z: 2
                             spacing: 2
@@ -1988,7 +1518,7 @@ ApplicationWindow {
                                 Layout.rightMargin: 4
                             }
                             ToolButton {
-                                visible: kind === "链接" && Qt.platform.os === "windows" && entryCard.showActions
+                                visible: kind === "链接" && Qt.platform.os === "windows" && expanded
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 ToolTip.visible: hovered
@@ -2010,7 +1540,7 @@ ApplicationWindow {
                                 }
                             }
                             ToolButton {
-                                visible: kind === "文件" && !sourceMissing && Qt.platform.os === "windows" && entryCard.showActions
+                                visible: kind === "文件" && !sourceMissing && Qt.platform.os === "windows" && expanded
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 ToolTip.visible: hovered
@@ -2032,7 +1562,7 @@ ApplicationWindow {
                                 }
                             }
                             ToolButton {
-                                visible: appSettings.autoPasteIntoPreviousWindow && !sourceMissing && entryCard.showActions
+                                visible: appSettings.autoPasteIntoPreviousWindow && !sourceMissing && expanded
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 ToolTip.visible: hovered
@@ -2125,7 +1655,7 @@ ApplicationWindow {
                                     rotation: expanded ? 180 : 0
                                     bottomPadding: 5
                                     color: inlineExpandButton.hovered ? window.accent : window.textMuted
-                                    font.pixelSize: 17
+                                    font.pixelSize: 13
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter
                                 }
@@ -2194,48 +1724,67 @@ ApplicationWindow {
             }
         }
 
-        Rectangle {
-            z: 2
-            Layout.fillWidth: true
-            Layout.preferredHeight: 32
-            color: window.sidebarSurface
-            border.color: window.line
-            border.width: 1
-            radius: 14
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                height: 14
-                color: window.sidebarSurface
-            }
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                height: 1
-                color: window.line
-            }
+        StatusStrip { Layout.fillWidth: true; Layout.preferredHeight: 34 }
+    }
 
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 16
-                Text {
-                    Layout.fillWidth: true
-                    text: historyModel.totalCount < 0 ? "正在读取记录总数…" : "共 " + historyModel.totalCount + " 条"
-                    color: window.historyMessage.length > 0 ? window.accent : window.textMuted
-                    font.pixelSize: 11
-                    elide: Text.ElideRight
-                }
-                Text {
-                    Layout.maximumWidth: parent.width * 0.72
-                    elide: Text.ElideRight
-                    text: window.historyMessage.length > 0 ? window.historyMessage :
-                          "Enter " + (appSettings.autoPasteIntoPreviousWindow ? "粘贴" : "复制")
-                          + (window.compactLayout ? "" : " · Shift+Enter 仅复制 · Alt+1~9 快贴") + " · Esc 隐藏"
-                    color: window.textMuted
-                    font.pixelSize: 10
+    component StatusStrip: Rectangle {
+        property bool settings: false
+        color: window.sidebarSurface
+        bottomLeftRadius: 16
+        bottomRightRadius: 16
+        Rectangle { width: parent.width; height: 1; color: window.line }
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 15
+            anchors.rightMargin: 15
+            spacing: 6
+            Rectangle {
+                width: 7; height: 7; radius: 4
+                color: clipboardCapture.paused ? window.favoriteColor : "#34d66b"
+            }
+            Text {
+                Layout.fillWidth: true
+                text: historyModel.totalCount < 0 ? "正在读取…" : "共 " + historyModel.totalCount + " 条"
+                color: window.textMuted
+                font.pixelSize: 11
+                elide: Text.ElideRight
+            }
+            Text {
+                visible: !settings && text.length > 0
+                Layout.maximumWidth: parent.width * 0.72
+                text: window.historyMessage
+                color: window.textMain
+                font.pixelSize: 11
+                elide: Text.ElideRight
+            }
+            Repeater {
+                model: settings ? [["Esc", "关闭设置"]] : window.historyMessage.length ? [] :
+                       [["↵", appSettings.autoPasteIntoPreviousWindow ? "粘贴" : "复制"],
+                        ["⇧↵", "仅复制"], ["Space", "展开"], ["F2", "备注"]]
+                delegate: Row {
+                    required property var modelData
+                    required property int index
+                    visible: index !== 1 || (appSettings.autoPasteIntoPreviousWindow && window.width > 480)
+                    spacing: 4
+                    Rectangle {
+                        width: keyLabel.implicitWidth + 10; height: 18; radius: 4
+                        color: window.cardSurface
+                        border.color: window.line
+                        Text {
+                            id: keyLabel
+                            anchors.centerIn: parent
+                            text: modelData[0]
+                            color: window.textMuted
+                            font.family: "Consolas"
+                            font.pixelSize: 11
+                        }
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData[1]
+                        color: window.textMuted
+                        font.pixelSize: 11
+                    }
                 }
             }
         }
@@ -2321,20 +1870,6 @@ ApplicationWindow {
         }
     }
 
-    FileDialog {
-        id: customThemeFileDialog
-        parentWindow: settingsWindow
-        title: "导入自定义主题"
-        fileMode: FileDialog.OpenFile
-        nameFilters: ["JSON 主题文件 (*.json)"]
-        onAccepted: {
-            const result = appPaths.readThemeFile(selectedFile)
-            if (result.ok)
-                window.importCustomTheme(result.json)
-            else
-                window.themeImportMessage = result.error
-        }
-    }
 
     Dialog {
         id: noteEditorDialog
@@ -2350,7 +1885,7 @@ ApplicationWindow {
             noteEditorField.cursorPosition = noteEditorField.length
         }
         Overlay.modal: Rectangle {
-            color: Qt.rgba(0, 0, 0, window.themeMode === "浅色" ? 0.28 : 0.52)
+            color: Qt.rgba(0, 0, 0, window.glassLight ? 0.28 : 0.52)
         }
         background: Rectangle {
             color: window.surface
@@ -2524,77 +2059,6 @@ ApplicationWindow {
         }
     }
 
-    Dialog {
-        id: importThemeNameDialog
-        parent: settingsWindow.contentItem
-        title: "命名导入主题"
-        width: Math.min(settingsWindow.width - 48, 440)
-        anchors.centerIn: parent
-        modal: true
-        property string suggestedName: ""
-        onOpened: {
-            importedThemeNameField.text = suggestedName
-            importedThemeNameField.selectAll()
-            importedThemeNameField.forceActiveFocus()
-        }
-        onRejected: window.pendingImportedTheme = null
-        background: Rectangle { color: window.surface; border.color: window.line; radius: 10 }
-        contentItem: ColumnLayout {
-            spacing: 10
-            Text {
-                Layout.fillWidth: true
-                text: "输入名称后，主题会作为新选项加入列表。"
-                color: window.textMuted
-                font.pixelSize: 12
-                wrapMode: Text.Wrap
-            }
-            TextField {
-                id: importedThemeNameField
-                Layout.fillWidth: true
-                maximumLength: 48
-                placeholderText: "主题名称"
-                color: window.textMain
-                selectionColor: window.accent
-                selectedTextColor: window.onAccent
-                background: Rectangle {
-                    color: window.inputSurface
-                    border.color: importedThemeNameField.activeFocus ? window.accent : window.line
-                    radius: 7
-                }
-                Keys.onReturnPressed: {
-                    if (window.addImportedTheme(importedThemeNameField.text))
-                        importThemeNameDialog.accept()
-                }
-            }
-            Text {
-                Layout.fillWidth: true
-                visible: window.themeImportMessage.length > 0
-                text: window.themeImportMessage
-                color: window.dangerColor
-                font.pixelSize: 11
-                wrapMode: Text.Wrap
-            }
-        }
-        footer: RowLayout {
-            spacing: 8
-            Item { Layout.fillWidth: true }
-            SettingsActionButton {
-                themeTokens: window
-                text: "取消"
-                onClicked: importThemeNameDialog.reject()
-            }
-            SettingsActionButton {
-                themeTokens: window
-                text: "添加主题"
-                primaryAction: true
-                enabled: importedThemeNameField.text.trim().length > 0
-                onClicked: {
-                    if (window.addImportedTheme(importedThemeNameField.text))
-                        importThemeNameDialog.accept()
-                }
-            }
-        }
-    }
 
     FolderDialog {
         id: storageFolderDialog
@@ -2889,25 +2353,40 @@ ApplicationWindow {
         }
     }
 
-    MouseArea { z: 1; enabled: !window.resolutionLocked; anchors.left: parent.left; width: 5; height: parent.height - 10; y: 5; cursorShape: Qt.SizeHorCursor; onPressed: window.startSystemResize(Qt.LeftEdge) }
-    MouseArea { z: 1; enabled: !window.resolutionLocked; anchors.right: parent.right; width: 5; height: parent.height - 10; y: 5; cursorShape: Qt.SizeHorCursor; onPressed: window.startSystemResize(Qt.RightEdge) }
-    MouseArea { z: 1; enabled: !window.resolutionLocked; anchors.top: parent.top; height: 5; width: parent.width - 10; x: 5; cursorShape: Qt.SizeVerCursor; onPressed: window.startSystemResize(Qt.TopEdge) }
-    MouseArea { z: 1; enabled: !window.resolutionLocked; anchors.bottom: parent.bottom; height: 5; width: parent.width - 10; x: 5; cursorShape: Qt.SizeVerCursor; onPressed: window.startSystemResize(Qt.BottomEdge) }
-    MouseArea { z: 1; enabled: !window.resolutionLocked; anchors.left: parent.left; anchors.top: parent.top; width: 10; height: 10; cursorShape: Qt.SizeFDiagCursor; onPressed: window.startSystemResize(Qt.LeftEdge | Qt.TopEdge) }
-    MouseArea { z: 1; enabled: !window.resolutionLocked; anchors.right: parent.right; anchors.top: parent.top; width: 10; height: 10; cursorShape: Qt.SizeBDiagCursor; onPressed: window.startSystemResize(Qt.RightEdge | Qt.TopEdge) }
-    MouseArea { z: 1; enabled: !window.resolutionLocked; anchors.left: parent.left; anchors.bottom: parent.bottom; width: 10; height: 10; cursorShape: Qt.SizeBDiagCursor; onPressed: window.startSystemResize(Qt.LeftEdge | Qt.BottomEdge) }
-    MouseArea { z: 1; enabled: !window.resolutionLocked; anchors.right: parent.right; anchors.bottom: parent.bottom; width: 10; height: 10; cursorShape: Qt.SizeFDiagCursor; onPressed: window.startSystemResize(Qt.RightEdge | Qt.BottomEdge) }
+    component ResizeEdges: Item {
+        required property var host
+        anchors.fill: parent
+        z: 5
+        MouseArea { z: 1; anchors.left: parent.left; width: 5; height: parent.height - 10; y: 5; cursorShape: Qt.SizeHorCursor; onPressed: host.startSystemResize(Qt.LeftEdge) }
+        MouseArea { z: 1; anchors.right: parent.right; width: 5; height: parent.height - 10; y: 5; cursorShape: Qt.SizeHorCursor; onPressed: host.startSystemResize(Qt.RightEdge) }
+        MouseArea { z: 1; anchors.top: parent.top; height: 5; width: parent.width - 10; x: 5; cursorShape: Qt.SizeVerCursor; onPressed: host.startSystemResize(Qt.TopEdge) }
+        MouseArea { z: 1; anchors.bottom: parent.bottom; height: 5; width: parent.width - 10; x: 5; cursorShape: Qt.SizeVerCursor; onPressed: host.startSystemResize(Qt.BottomEdge) }
+        MouseArea { z: 1; anchors.left: parent.left; anchors.top: parent.top; width: 10; height: 10; cursorShape: Qt.SizeFDiagCursor; onPressed: host.startSystemResize(Qt.LeftEdge | Qt.TopEdge) }
+        MouseArea { z: 1; anchors.right: parent.right; anchors.top: parent.top; width: 10; height: 10; cursorShape: Qt.SizeBDiagCursor; onPressed: host.startSystemResize(Qt.RightEdge | Qt.TopEdge) }
+        MouseArea { z: 1; anchors.left: parent.left; anchors.bottom: parent.bottom; width: 10; height: 10; cursorShape: Qt.SizeBDiagCursor; onPressed: host.startSystemResize(Qt.LeftEdge | Qt.BottomEdge) }
+        MouseArea { z: 1; anchors.right: parent.right; anchors.bottom: parent.bottom; width: 10; height: 10; cursorShape: Qt.SizeFDiagCursor; onPressed: host.startSystemResize(Qt.RightEdge | Qt.BottomEdge) }
+    }
+    ResizeEdges { host: window; enabled: !window.resolutionLocked }
+
     Window {
         id: settingsWindow
         objectName: "settingsWindow"
         property bool initialPositionSet: false
         title: "剪贴板历史 · 偏好设置"
-        width: 700
-        height: 740
-        minimumWidth: 540
+        width: 600
+        height: 660
+        minimumWidth: 440
         minimumHeight: 460
-        color: window.page
-        flags: Qt.Window
+        color: "transparent"
+        flags: Qt.Window | Qt.FramelessWindowHint
+        WindowGlass { host: settingsWindow }
+        ResizeEdges { host: settingsWindow }
+        StatusStrip {
+            settings: true
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: 34
+        }
         transientParent: null
         visible: window.settingsPageVisible
         onClosing: function(close) {
@@ -2917,7 +2396,7 @@ ApplicationWindow {
         Shortcut {
             sequence: "Escape"
             enabled: !window.hotkeyCaptureActive && !hotkeyErrorDialog.visible && !restoreConfirmDialog.visible
-                     && !importThemeNameDialog.visible && !(clearDialogLoader.item && clearDialogLoader.item.visible)
+                     && !(clearDialogLoader.item && clearDialogLoader.item.visible)
                      && !(importDialogLoader.item && importDialogLoader.item.visible)
             onActivated: window.settingsPageVisible = false
         }
@@ -2930,8 +2409,9 @@ ApplicationWindow {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: window.glassMode ? 60 : 72
-            color: window.surface
+            height: 49
+            color: "transparent"
+            MouseArea { anchors.fill: parent; onPressed: settingsWindow.startSystemMove() }
             Rectangle {
                 anchors.bottom: parent.bottom
                 width: parent.width
@@ -2949,7 +2429,7 @@ ApplicationWindow {
                     Text {
                         text: "偏好设置"
                         color: window.textMain
-                        font.pixelSize: 18
+                        font.pixelSize: 14
                         font.weight: Font.DemiBold
                         Accessible.role: Accessible.Heading
                     }
@@ -2963,8 +2443,8 @@ ApplicationWindow {
                 }
                 SettingsActionButton {
                     themeTokens: window
-                    text: "打开历史"
-                    implicitWidth: 90
+                    text: "返回列表"
+                    implicitWidth: 78; implicitHeight: 30
                     Accessible.name: "关闭设置并打开历史窗口"
                     onClicked: {
                         window.settingsPageVisible = false
@@ -2994,6 +2474,7 @@ ApplicationWindow {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: 34
         sourceComponent: Item {
         id: settingsPage
         property alias hotkeyControl: hotkeyCaptureButton
@@ -3015,20 +2496,7 @@ ApplicationWindow {
         }
 
 
-        Rectangle {
-            anchors.fill: parent
-            color: window.page
-            LiquidGlassBackground {
-                anchors.fill: parent
-                visible: window.glassMode
-                baseColor: appSettings.glassBaseColor
-                primaryColor: appSettings.glassPrimaryColor
-                blendColor: appSettings.glassBlendColor
-                strength: appSettings.glassGradientStrength
-                angle: appSettings.glassGradientAngle
-                opacityPercent: appSettings.glassOpacity
-            }
-        }
+
 
         Rectangle {
             visible: settingsWindow.width > 540
@@ -3039,7 +2507,7 @@ ApplicationWindow {
             color: window.sidebarSurface
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 10
+                anchors.margins: 8
                 spacing: 6
                 Repeater {
                     model: [{id:"glass",name:"液态玻璃配色"}, {id:"general",name:"窗口与交互"},
@@ -3050,7 +2518,7 @@ ApplicationWindow {
                         text: modelData.name
                         highlighted: settingsPage.activeSection === modelData.id
                         required property int index
-                        implicitHeight: 38
+                        implicitHeight: 32
                         background: Rectangle {
                             radius: 9
                             color: parent.highlighted ? window.selectedRow : parent.hovered ? window.tileSurface : "transparent"
@@ -3132,7 +2600,7 @@ ApplicationWindow {
                 objectName: "settingsScroll"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                padding: 20
+                padding: 14
                 clip: true
 
                 ColumnLayout {
@@ -3146,7 +2614,7 @@ ApplicationWindow {
                 description: "关闭行为和系统启动方式"
                 iconText: "window"
                 iconColor: window.accent
-                surfaceColor: window.surface
+                surfaceColor: window.cardSurface
                 borderColor: window.line
                 titleColor: window.textMain
                 subtitleColor: window.textMuted
@@ -3316,7 +2784,7 @@ ApplicationWindow {
                 description: "控制鼠标操作与复制反馈"
                 iconText: "copy"
                 iconColor: window.accent
-                surfaceColor: window.surface
+                surfaceColor: window.cardSurface
                 borderColor: window.line
                 titleColor: window.textMain
                 subtitleColor: window.textMuted
@@ -3393,7 +2861,7 @@ ApplicationWindow {
                               + window.maximumAllowedWindowHeight + " px；未锁定时拖动窗口会自动记录尺寸"
                 iconText: "resize"
                 iconColor: window.accent
-                surfaceColor: window.surface
+                surfaceColor: window.cardSurface
                 borderColor: window.line
                 titleColor: window.textMain
                 subtitleColor: window.textMuted
@@ -3620,226 +3088,6 @@ ApplicationWindow {
                 themeTokens: window
             }
 
-            SettingsSection {
-                Layout.fillWidth: true
-                visible: settingsPage.activeSection === "glass"
-                heading: "外观主题"
-                description: "选择主题配色，或导入自己的主题"
-                iconText: "palette"
-                iconColor: window.favoriteColor
-                surfaceColor: window.surface
-                borderColor: window.line
-                titleColor: window.textMain
-                subtitleColor: window.textMuted
-                Flow {
-                    id: themePreviewFlow
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 180
-                    spacing: 8
-                    Repeater {
-                        id: themePreviewRepeater
-                        model: window.themeOptions()
-                        delegate: Button {
-                            id: themePreviewButton
-                            required property var modelData
-                            readonly property var preview: modelData.palette
-                            width: 180
-                            height: 166
-                            readonly property bool selected: window.themeIsSelected(modelData.id)
-                            Accessible.name: modelData.name
-                                              + (selected ? "，当前主题" : "")
-                            background: Rectangle {
-                                radius: 10
-                                color: themePreviewButton.selected ? window.selectedRow : window.surface
-                                border.color: themePreviewButton.selected ? window.accent : window.line
-                                border.width: themePreviewButton.selected ? 2 : 1
-                            }
-                            contentItem: ColumnLayout {
-                                anchors.fill: parent
-                                anchors.margins: 9
-                                spacing: 6
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: themePreviewButton.modelData.name
-                                        color: window.textMain
-                                        font.pixelSize: 11
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        visible: themePreviewButton.selected
-                                        text: "✓ 当前"
-                                        color: window.accent
-                                        font.pixelSize: 10
-                                    }
-                                }
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 82
-                                    radius: 7
-                                    color: themePreviewButton.preview.page
-                                    border.color: themePreviewButton.preview.line
-                                    clip: true
-                                    ColumnLayout {
-                                        anchors.fill: parent
-                                        anchors.margins: 5
-                                        spacing: 3
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: 12
-                                            Rectangle {
-                                                Layout.preferredWidth: 8
-                                                Layout.preferredHeight: 8
-                                                radius: 3
-                                                color: themePreviewButton.preview.accent
-                                            }
-                                            Text {
-                                                text: "剪贴板历史"
-                                                color: themePreviewButton.preview.textMain
-                                                font.pixelSize: 8
-                                                font.weight: Font.DemiBold
-                                            }
-                                            Item { Layout.fillWidth: true }
-                                        }
-                                        Rectangle {
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: 15
-                                            radius: 4
-                                            color: themePreviewButton.preview.inputSurface
-                                            border.color: themePreviewButton.preview.line
-                                            Text {
-                                                anchors.left: parent.left
-                                                anchors.leftMargin: 6
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                text: "⌕  搜索历史记录…"
-                                                color: themePreviewButton.preview.textMuted
-                                                font.pixelSize: 7
-                                            }
-                                        }
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 3
-                                            Repeater {
-                                                model: ["全部", "文本", "链接", "图片"]
-                                                delegate: Rectangle {
-                                                    id: previewFilterButton
-                                                    required property int index
-                                                    required property string modelData
-                                                    Layout.fillWidth: true
-                                                    Layout.preferredHeight: 12
-                                                    radius: 4
-                                                    color: index === 0 ? themePreviewButton.preview.accent : themePreviewButton.preview.surface
-                                                    Row {
-                                                        anchors.centerIn: parent
-                                                        spacing: 1
-                                                        Text {
-                                                            text: window.categorySymbol(previewFilterButton.modelData)
-                                                            color: previewFilterButton.index === 0
-                                                                   ? (themePreviewButton.preview.onAccent || "#FFFFFF")
-                                                                   : themePreviewButton.preview.accent
-                                                            font.pixelSize: 6
-                                                            font.bold: true
-                                                        }
-                                                        Text {
-                                                            text: previewFilterButton.modelData
-                                                            color: previewFilterButton.index === 0
-                                                                   ? (themePreviewButton.preview.onAccent || "#FFFFFF")
-                                                                   : themePreviewButton.preview.textMuted
-                                                            font.pixelSize: 6
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        Rectangle {
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: 17
-                                            radius: 4
-                                            color: themePreviewButton.preview.surface
-                                            border.color: themePreviewButton.preview.line
-                                            RowLayout {
-                                                anchors.fill: parent
-                                                anchors.leftMargin: 5
-                                                anchors.rightMargin: 5
-                                                spacing: 4
-                                                Rectangle {
-                                                    Layout.preferredWidth: 5
-                                                    Layout.preferredHeight: 5
-                                                    radius: 3
-                                                    color: themePreviewButton.preview.accent
-                                                }
-                                                Text {
-                                                    Layout.fillWidth: true
-                                                    text: "文本记录示例"
-                                                    color: themePreviewButton.preview.textMain
-                                                    font.pixelSize: 7
-                                                }
-                                                Text {
-                                                    text: "刚刚"
-                                                    color: themePreviewButton.preview.textMuted
-                                                    font.pixelSize: 6
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 3
-                                    Repeater {
-                                        model: [
-                                            { label: "页面", color: themePreviewButton.preview.page },
-                                            { label: "卡片", color: themePreviewButton.preview.surface },
-                                            { label: "强调", color: themePreviewButton.preview.accent },
-                                            { label: "文字", color: themePreviewButton.preview.textMain }
-                                        ]
-                                        delegate: RowLayout {
-                                            required property var modelData
-                                            Layout.fillWidth: true
-                                            spacing: 3
-                                            Rectangle {
-                                                Layout.preferredWidth: 8
-                                                Layout.preferredHeight: 8
-                                                radius: 4
-                                                color: modelData.color
-                                                border.color: themePreviewButton.preview.line
-                                            }
-                                            Text {
-                                                text: modelData.label
-                                                color: window.textMuted
-                                                font.pixelSize: 7
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            onClicked: window.selectThemeOption(modelData.id)
-                        }
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    Item { Layout.fillWidth: true }
-                    SettingsActionButton {
-                        Layout.preferredWidth: 150
-                        themeTokens: window
-                        text: "导入主题 JSON…"
-                        Accessible.name: "从 JSON 文件导入并命名新主题"
-                        onClicked: customThemeFileDialog.open()
-                    }
-                }
-                Text {
-                    Layout.fillWidth: true
-                    visible: window.themeImportMessage.length > 0
-                    text: window.themeImportMessage
-                    color: window.themeImportMessage.indexOf("已添加") === 0 ? window.accent : window.dangerColor
-                    font.pixelSize: 11
-                    wrapMode: Text.Wrap
-                }
-            }
 
             SettingsSection {
                 Layout.fillWidth: true
@@ -3848,7 +3096,7 @@ ApplicationWindow {
                 description: "录制呼出历史窗口的组合键"
                 iconText: "keyboard"
                 iconColor: window.accent
-                surfaceColor: window.surface
+                surfaceColor: window.cardSurface
                 borderColor: window.line
                 titleColor: window.textMain
                 subtitleColor: window.textMuted
@@ -3917,7 +3165,7 @@ ApplicationWindow {
                 description: "保留近期非收藏记录，收藏始终保留"
                 iconText: "clock"
                 iconColor: window.accent
-                surfaceColor: window.surface
+                surfaceColor: window.cardSurface
                 borderColor: window.line
                 titleColor: window.textMain
                 subtitleColor: window.textMuted
@@ -4018,7 +3266,7 @@ ApplicationWindow {
                 description: "默认无限制，开启后清理最旧的非收藏记录"
                 iconText: "layers"
                 iconColor: window.accent
-                surfaceColor: window.surface
+                surfaceColor: window.cardSurface
                 borderColor: window.line
                 titleColor: window.textMain
                 subtitleColor: window.textMuted
@@ -4101,7 +3349,7 @@ ApplicationWindow {
                 description: "暂停期间不记录，恢复时不补录"
                 iconText: "pause"
                 iconColor: window.accent
-                surfaceColor: window.surface
+                surfaceColor: window.cardSurface
                 borderColor: window.line
                 titleColor: window.textMain
                 subtitleColor: window.textMuted
@@ -4121,7 +3369,7 @@ ApplicationWindow {
                 description: "管理历史、主题、备份与数据目录"
                 iconText: "database"
                 iconColor: window.accent
-                surfaceColor: window.surface
+                surfaceColor: window.cardSurface
                 borderColor: window.line
                 titleColor: window.textMain
                 subtitleColor: window.textMuted
@@ -4396,7 +3644,7 @@ ApplicationWindow {
                 description: "清空后无法撤销"
                 iconText: "trash"
                 iconColor: window.dangerColor
-                surfaceColor: window.surface
+                surfaceColor: window.cardSurface
                 borderColor: window.dangerColor
                 titleColor: window.dangerColor
                 subtitleColor: window.textMuted

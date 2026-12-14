@@ -7,6 +7,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QPainter>
+#include <QPainterPath>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QQuickImageProvider>
@@ -28,8 +30,8 @@ public:
   if(size) *size={};
   const auto separator=id.indexOf('/'); bool ok=false;
   const bool glass = id.endsWith(QStringLiteral("/glass"));
-  int height = glass ? 87 : id.sliced(separator+1).toInt(&ok);
-  const int width = requestedSize.width();
+  int height = glass ? 191 : id.sliced(separator+1).toInt(&ok);
+  int width = requestedSize.width();
   const auto reference=id.left(separator);
   if(separator<0 || (!glass && !ok) || height<=0 || height>2048 || width<=0 || width>2048
      || !Core::ImageStore::isValidReference(reference)) return {};
@@ -38,13 +40,16 @@ public:
   if(!source.isFile() || source.isSymLink() || source.isJunction()) return {};
   QImageReader reader(source.absoluteFilePath(),"png"); const auto original=reader.size();
   if(original.isEmpty()) return {};
+  // Reserve a distinct 390x191 frame for cropped long screenshots. Ordinary
+  // frames use 392px, so even a panorama of the same height is unambiguous.
+  const bool longShot = glass && original.height() > qint64(original.width()) * 2;
+  if (glass) width = longShot ? 390 : 392;
   const qint64 scaledHeight=qMax(qint64(1),qRound64(qreal(width)*original.height()/original.width()));
   if(scaledHeight>std::numeric_limits<int>::max()) return {};
-  // Keep one extra scanline so QML can distinguish cropped and fully visible images.
-  if (glass && scaledHeight > width * 2) height = 97;
+  if (glass && !longShot) height = int(scaledHeight);
   const QSize expected(width,int(qMin(qint64(height),scaledHeight)));
   const auto key=QString::fromLatin1(QCryptographicHash::hash(
-    (id+QStringLiteral("/%1/%2/%3/v1").arg(width).arg(source.size()).arg(source.lastModified().toMSecsSinceEpoch())).toUtf8(),QCryptographicHash::Sha256).toHex());
+    (id+(glass ? QStringLiteral("/rounded") : QString())+QStringLiteral("/%1/%2/%3/v1").arg(width).arg(source.size()).arg(source.lastModified().toMSecsSinceEpoch())).toUtf8(),QCryptographicHash::Sha256).toHex());
   if(auto *cached=cache_.object(key)) { if(size) *size=cached->size(); return *cached; }
   const auto path=QDir(disk_).filePath(key+QStringLiteral(".png"));
   QImage image;
@@ -62,6 +67,24 @@ public:
    if(scaledHeight>height) reader.setScaledClipRect(QRect(0,0,width,height));
    image=reader.read();
    if(image.isNull()) return {};
+   if (glass) {
+    QImage frame(image.size(), QImage::Format_ARGB32_Premultiplied);
+    frame.fill(Qt::transparent);
+    QPainter painter(&frame);
+    painter.setRenderHint(QPainter::Antialiasing);
+    const auto radius = qMin(16, image.height()/12);
+    QPainterPath shape;
+    shape.addRoundedRect(QRectF(frame.rect()), radius, radius);
+    painter.setClipPath(shape);
+    if (image.hasAlphaChannel()) {
+     for (int y=0; y<frame.height(); y+=14)
+      for (int x=0; x<frame.width(); x+=14)
+       painter.fillRect(x,y,14,14,((x+y)/14)%2 ? QColor("#262e3b") : QColor("#131822"));
+    }
+    painter.drawImage(0,0,image);
+    painter.end();
+    image = std::move(frame);
+   }
    if(diskLimit_>0 && safeDisk() && QDir().mkpath(disk_)) {
     QByteArray bytes; QBuffer buffer(&bytes); buffer.open(QIODevice::WriteOnly);
     if(image.save(&buffer,"PNG") && bytes.size()<=diskLimit_) {

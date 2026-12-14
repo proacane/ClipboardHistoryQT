@@ -98,6 +98,20 @@ int main(int argc, char **argv)
         sources.append(QUrl::fromLocalFile(file));
     }
 
+    if (!benchmark) {
+        ClipboardHistory::HistoryThumbnailProvider provider(scratch.path());
+        const auto glass = [&provider](int index) {
+            const QString id = QStringLiteral("%1/glass").arg(index, 64, 16, QLatin1Char('0'));
+            return provider.requestImage(id, nullptr, QSize(392, -1));
+        };
+        CHECK(glass(0).size() == QSize(390, 191));
+        CHECK(glass(1).size() == QSize(392, 65));
+        const auto landscape = glass(2);
+        CHECK(landscape.size() == QSize(392, 176));
+        CHECK(landscape.pixelColor(0, 0).alpha() == 0);
+        CHECK(landscape.pixelColor(196, 165).red() > 10); // Bottom of original survives.
+    }
+
     QQmlComponent reference(&engine);
     if (baseline || !benchmark) {
         reference.setData(R"(import QtQuick

@@ -10,6 +10,7 @@
 #endif
 #include <windows.h>
 #include <shellapi.h>
+#include <dwmapi.h>
 
 #include <QClipboard>
 #include <QCoreApplication>
@@ -20,6 +21,7 @@
 #include <QLocalSocket>
 #include <QProcess>
 #include <QThread>
+#include <QSettings>
 #include <QTimer>
 #include <QUrl>
 #include <QWindow>
@@ -232,6 +234,53 @@ bool WindowsPlatformController::forwardActivationRequest()
             return true;
     }
     return false;
+}
+
+bool WindowsPlatformController::enableGlass(QObject *target, bool dark)
+{
+    auto *window = qobject_cast<QWindow *>(target);
+    if (!window || !window->isVisible() || QGuiApplication::platformName() != QStringLiteral("windows"))
+        return false;
+
+    const HWND hwnd = reinterpret_cast<HWND>(window->winId());
+    // Numeric DWMWA values keep builds compatible with older MinGW headers.
+    constexpr DWORD immersiveDarkMode = 20, cornerPreference = 33, systemBackdropType = 38;
+    const BOOL useDarkMode = dark;
+    const int roundCorners = 2;
+    const int transientWindow = 3; // DWMSBT_TRANSIENTWINDOW (desktop acrylic)
+    DwmSetWindowAttribute(hwnd, immersiveDarkMode, &useDarkMode, sizeof(useDarkMode));
+    DwmSetWindowAttribute(hwnd, cornerPreference, &roundCorners, sizeof(roundCorners));
+    HIGHCONTRASTW contrast{};
+    contrast.cbSize = sizeof(contrast);
+    const bool highContrast = SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0)
+                              && (contrast.dwFlags & HCF_HIGHCONTRASTON);
+    const QSettings personalization(
+        QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+        QSettings::NativeFormat);
+    const bool transparent = !highContrast
+        && personalization.value(QStringLiteral("EnableTransparency"), true).toBool();
+
+    // Qt's frameless alpha windows use WS_EX_LAYERED. The system backdrop can
+    // report success but draw an almost solid tint on these windows. Request a
+    // low-tint acrylic surface when the optional composition entry point exists.
+    struct AccentPolicy { int state; DWORD flags; DWORD tint; int animation; };
+    struct AttributeData { int attribute; void *value; SIZE_T size; };
+    using SetComposition = BOOL (WINAPI *)(HWND, AttributeData *);
+    static const auto compose = reinterpret_cast<SetComposition>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"));
+    if (compose) {
+        constexpr int acrylicBlur = 4, accentPolicy = 19;
+        AccentPolicy policy{transparent ? acrylicBlur : 0, 0, dark ? 0x11000000u : 0x11ffffffu, 0};
+        AttributeData data{accentPolicy, &policy, sizeof(policy)};
+        if (compose(hwnd, &data) && transparent)
+            return true;
+    }
+    if (!transparent)
+        return false;
+    if (FAILED(DwmSetWindowAttribute(hwnd, systemBackdropType, &transientWindow, sizeof(transientWindow))))
+        return false;
+    const MARGINS fullFrame{-1, -1, -1, -1};
+    return SUCCEEDED(DwmExtendFrameIntoClientArea(hwnd, &fullFrame));
 }
 
 bool WindowsPlatformController::setWindow(QWindow *window)

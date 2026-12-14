@@ -55,6 +55,7 @@ int main(int argc, char *argv[])
     QCoreApplication::setAttribute(Qt::AA_DisableShaderDiskCache);
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
+    QQuickWindow::setDefaultAlphaBuffer(true);
     QGuiApplication app(argc, argv);
 #ifdef Q_OS_WIN
     QFont uiFont = app.font();

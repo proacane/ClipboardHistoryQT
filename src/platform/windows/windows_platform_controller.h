@@ -38,6 +38,7 @@ public:
 
     Q_INVOKABLE bool setGlobalHotkey(const QString &sequence);
     Q_INVOKABLE bool setAutoStartEnabled(bool enabled);
+    Q_INVOKABLE bool enableGlass(QObject *target, bool dark);
     Q_INVOKABLE void showWindow();
     Q_INVOKABLE bool pasteToPreviousWindow();
     Q_INVOKABLE void hideToTray();
