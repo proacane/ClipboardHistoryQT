@@ -17,6 +17,8 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
+#include <QCursor>
+#include <QScreen>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QLocalSocket>
@@ -461,11 +463,31 @@ bool WindowsPlatformController::setAutoStartEnabled(bool enabled)
     return true;
 }
 
+void WindowsPlatformController::centerWindow(QObject *target) const
+{
+    auto *window = qobject_cast<QWindow *>(target);
+    auto *screen = QGuiApplication::screenAt(QCursor::pos());
+    if (!screen)
+        screen = QGuiApplication::primaryScreen();
+    if (!window || !screen)
+        return;
+
+    // QScreen and QWindow both use logical pixels, including on mixed-DPI desktops.
+    const QRect area = screen->availableGeometry();
+    const QSize size = window->size().boundedTo(area.size()).expandedTo(window->minimumSize());
+    window->setGeometry(area.x() + qMax(0, (area.width() - size.width()) / 2),
+                        area.y() + qMax(0, (area.height() - size.height()) / 2),
+                        size.width(), size.height());
+}
+
 void WindowsPlatformController::showWindow()
 {
     rememberForegroundWindow();
     emit activationRequested();
     if (m_window) {
+        if (m_window->visibility() == QWindow::Minimized)
+            m_window->showNormal();
+        centerWindow(m_window);
         m_window->show();
         m_window->raise();
         m_window->requestActivate();
@@ -495,6 +517,7 @@ bool WindowsPlatformController::pasteToPreviousWindow()
         const auto restoreWindow = [this] {
             if (!m_window)
                 return;
+            centerWindow(m_window);
             m_window->show();
             m_window->raise();
             m_window->requestActivate();
@@ -531,7 +554,7 @@ void WindowsPlatformController::hideToTray()
 
 void WindowsPlatformController::toggleWindow()
 {
-    if (m_window && m_window->isVisible())
+    if (m_window && m_window->isVisible() && m_window->visibility() != QWindow::Minimized)
         hideToTray();
     else
         showWindow();

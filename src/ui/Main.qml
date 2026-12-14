@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Window
 import QtQuick.Shapes
+import QtQuick.Effects
 import QtQuick.Dialogs
 
 
@@ -279,13 +280,10 @@ ApplicationWindow {
         window.pendingStorageDirectory = appPaths.pendingDataDirectory.length > 0
                 ? appPaths.pendingDataDirectory : appPaths.currentDataDirectory
         window.storageError = ""
-        if (!settingsWindow.initialPositionSet) {
-            settingsWindow.x = Math.round(window.x + (window.width - settingsWindow.width) / 2)
-            settingsWindow.y = Math.round(window.y + (window.height - settingsWindow.height) / 2)
-            settingsWindow.initialPositionSet = true
-        }
-        window.settingsPageVisible = true
         if (settingsWindow.visibility === Window.Minimized) settingsWindow.showNormal()
+        if (Qt.platform.os === "windows")
+            windowsPlatform.centerWindow(settingsWindow)
+        window.settingsPageVisible = true
         if (Qt.platform.os === "windows" && windowsPlatform.trayAvailable)
             windowsPlatform.hideToTray()
         settingsWindow.raise()
@@ -338,7 +336,7 @@ ApplicationWindow {
         hotkeyErrorDialog.failedSequence = sequence
         hotkeyErrorDialog.failureReason = reason
         hotkeyErrorDialog.recoveryDetail = detail
-        // Startup may hide the window after tray initialization; open after that completes.
+        // Wait until startup has decided whether to show the window.
         Qt.callLater(function() {
             if (!window.visible && !window.settingsPageVisible && Qt.platform.os === "windows")
                 windowsPlatform.showWindow()
@@ -2395,7 +2393,6 @@ ApplicationWindow {
     Window {
         id: settingsWindow
         objectName: "settingsWindow"
-        property bool initialPositionSet: false
         title: "剪贴板历史 · 偏好设置"
         width: 600
         height: 660
@@ -2530,38 +2527,79 @@ ApplicationWindow {
             window.beginHotkeyCapture()
         }
 
+        // Keep the form geometry and scroll position independent of the floating menu.
+        readonly property bool canBlur: GraphicsInfo.api !== GraphicsInfo.Software
+        readonly property real depth: Math.max(0, Math.min(1, rail.reveal))
 
-
-
-        // Only this overlay changes width. The form keeps its full layout while hovering.
         Rectangle {
             id: rail
             objectName: "settingsRail"
             z: 3
-            property real reveal: railHover.hovered ? 1 : 0
+            x: 8
+            y: 8
+            radius: 16
+            property bool expanded: false
+            property real reveal: expanded ? 1 : 0
             Behavior on reveal {
-                enabled: window.motionEnabled
-                NumberAnimation { duration: 215; easing.type: Easing.OutCubic }
+                enabled: window.motionEnabled && settingsWindow.visible
+                NumberAnimation {
+                    duration: rail.expanded ? 265 : 165
+                    easing.type: rail.expanded ? Easing.OutBack : Easing.OutCubic
+                    easing.overshoot: 0.85
+                }
             }
-            width: 54 + Math.round(108 * reveal)
-            height: parent.height
-            clip: true
-            color: Qt.tint(window.sidebarSurface, Qt.alpha(window.surface, reveal))
-            Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: window.line }
+            width: 48 + Math.round(116 * Math.max(0, reveal))
+            height: navItems.height + 12
+            color: Qt.tint(window.sidebarSurface, Qt.alpha(window.surface, settingsPage.depth * 0.95))
+            border.color: Qt.alpha(window.textMain, 0.08 + 0.10 * settingsPage.depth)
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 1
+                radius: 15
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.alpha(window.accent, 0.12) }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+            }
             MouseArea { anchors.fill: parent; onWheel: event => event.accepted = true }
-            HoverHandler { id: railHover; blocking: false }
+            HoverHandler {
+                id: railHover
+                blocking: false
+                onHoveredChanged: {
+                    if (hovered) {
+                        closeDelay.stop()
+                        rail.expanded = true
+                    } else closeDelay.restart()
+                }
+            }
+            Timer {
+                id: closeDelay
+                interval: 150
+                onTriggered: if (!railHover.hovered) rail.expanded = false
+            }
+            Connections {
+                target: settingsWindow
+                function onVisibleChanged() {
+                    if (!settingsWindow.visible) {
+                        closeDelay.stop()
+                        rail.expanded = false
+                    }
+                }
+            }
             Column {
+                id: navItems
                 width: parent.width
-                y: 10
+                y: 6
                 spacing: 5
+                clip: true
                 Repeater {
                     model: ["液态玻璃配色", "窗口与交互", "快捷键与隐私", "清理与存储"]
                     delegate: Button {
                         id: navButton
                         required property string modelData
                         required property int index
-                        x: 8
-                        width: rail.width - 16
+                        x: 5
+                        width: rail.width - 10
                         height: 38
                         padding: 0
                         Accessible.name: modelData
@@ -2584,7 +2622,7 @@ ApplicationWindow {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 x: 36 + (1 - rail.reveal) * 8
-                                opacity: rail.reveal
+                                opacity: settingsPage.depth
                                 text: navButton.modelData
                                 color: navButton.highlighted ? window.textMain : window.textMuted
                                 font.pixelSize: 12
@@ -2596,10 +2634,34 @@ ApplicationWindow {
             }
         }
 
+        // A small, bounded shadow also works on Qt Quick's software backend.
+        Repeater {
+            model: 6
+            Rectangle {
+                required property int index
+                z: 2
+                x: rail.x - index - 1
+                y: rail.y + 5 - index
+                width: rail.width + 2 * (index + 1)
+                height: rail.height + 2 * (index + 1)
+                radius: rail.radius + index + 1
+                color: "#09000000"
+                opacity: settingsPage.depth
+            }
+        }
         ColumnLayout {
             anchors.fill: parent
-            anchors.leftMargin: 54
+            anchors.leftMargin: 56
             spacing: 0
+            scale: 1 - 0.02 * settingsPage.depth
+            opacity: 1 - (settingsPage.canBlur ? 0.28 : 0.44) * settingsPage.depth
+            layer.enabled: settingsPage.canBlur && settingsPage.depth > 0
+            layer.effect: MultiEffect {
+                autoPaddingEnabled: false
+                blurEnabled: true
+                blurMax: 16
+                blur: 0.32 * settingsPage.depth
+            }
 
             ScrollView {
                 id: settingsScroll

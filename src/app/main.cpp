@@ -219,21 +219,19 @@ int main(int argc, char *argv[])
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
         if (window) {
             window->setGraphicsConfiguration(graphicsConfiguration);
-            window->show();
-        }
-    }
 #ifdef Q_OS_WIN
-    if (!engine.rootObjects().isEmpty()) {
-        auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst());
-        if (!windowsPlatform.setWindow(window)) {
-            qWarning() << "Clipboard History system tray is unavailable:" << windowsPlatform.lastError();
-            if (launchedAtStartup && window)
+            const bool trayReady = windowsPlatform.setWindow(window);
+            if (!trayReady)
+                qWarning() << "Clipboard History system tray is unavailable:" << windowsPlatform.lastError();
+            if (!launchedAtStartup || !trayReady) {
+                windowsPlatform.centerWindow(window);
                 window->show();
-        } else if (launchedAtStartup) {
-            windowsPlatform.hideToTray();
+            }
+#else
+            window->show();
+#endif
         }
     }
-#endif
 
     return app.exec();
 }
