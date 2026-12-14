@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
 
 ColumnLayout {
     id: studio
@@ -32,6 +31,15 @@ ColumnLayout {
         { id: "mist", name: "晨雾浅白", base: "#F4F6FB", primary: "#2563EB", blend: "#14B8A6", strength: 16, angle: 135, opacity: 88 },
         { id: "ivory", name: "暖玉浅金", base: "#F8F5EF", primary: "#D97706", blend: "#EC4899", strength: 14, angle: 145, opacity: 90 }
     ]
+    GlassColorPicker {
+        id: colorPicker
+        property string key
+        themeTokens: studio.themeTokens
+        onApplied: chosen => {
+            studio.settings[key] = studio.hexColor(chosen)
+            studio.settings.glassPreset = "custom"
+        }
+    }
     function hexColor(color) {
         function part(channel) { return Math.round(channel * 255).toString(16).padStart(2, "0") }
         return ("#" + part(color.r) + part(color.g) + part(color.b)).toUpperCase()
@@ -139,21 +147,10 @@ ColumnLayout {
                         wrapMode: Text.Wrap
                     }
                 }
-                ComboBox {
-                    id: modeBox
+                GlassCombo {
+                    themeTokens: studio.themeTokens
                     model: ["深色模式", "浅色模式"]
                     currentIndex: studio.themeTokens.glassLight ? 1 : 0
-                    implicitWidth: 114
-                    implicitHeight: 32
-                    palette.buttonText: studio.themeTokens.textMain
-                    palette.text: studio.themeTokens.textMain
-                    palette.window: studio.themeTokens.surface
-                    palette.base: studio.themeTokens.surface
-                    background: Rectangle {
-                        color: studio.themeTokens.inputSurface
-                        border.color: studio.themeTokens.line
-                        radius: 7
-                    }
                     onActivated: studio.switchMode(currentIndex === 1)
                 }
             }
@@ -185,17 +182,10 @@ ColumnLayout {
                                 border.color: studio.themeTokens.textMuted
                             }
                         }
+                        objectName: modelData.key
                         onClicked: {
-                            colorPicker.selectedColor = studio.settings[modelData.key]
-                            colorPicker.open()
-                        }
-                        ColorDialog {
-                            id: colorPicker
-                            title: "选择" + modelData.label
-                            onAccepted: {
-                                studio.settings[modelData.key] = studio.hexColor(selectedColor)
-                                studio.settings.glassPreset = "custom"
-                            }
+                            colorPicker.key = modelData.key
+                            colorPicker.edit(modelData.label, studio.settings[modelData.key])
                         }
                     }
                 }

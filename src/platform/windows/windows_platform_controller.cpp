@@ -13,6 +13,7 @@
 #include <dwmapi.h>
 
 #include <QClipboard>
+#include <QColor>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -234,6 +235,29 @@ bool WindowsPlatformController::forwardActivationRequest()
             return true;
     }
     return false;
+}
+
+bool WindowsPlatformController::animationsEnabled() const
+{
+    BOOL enabled = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0);
+    return enabled;
+}
+
+// Called only when the user releases the eyedropper. Read a single pixel.
+QString WindowsPlatformController::pickCursorColor() const
+{
+    POINT cursor{};
+    if (!GetCursorPos(&cursor))
+        return {};
+    const auto dc = GetDC(nullptr);
+    if (!dc)
+        return {};
+    const auto pixel = GetPixel(dc, cursor.x, cursor.y);
+    ReleaseDC(nullptr, dc);
+    if (pixel == CLR_INVALID)
+        return {};
+    return QColor(GetRValue(pixel), GetGValue(pixel), GetBValue(pixel)).name();
 }
 
 bool WindowsPlatformController::enableGlass(QObject *target, bool dark)

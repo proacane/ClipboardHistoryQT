@@ -36,6 +36,9 @@ qt_add_qml_module(ClipboardHistory
     VERSION 1.0
     QML_FILES
         src/ui/Main.qml
+        src/ui/GlassStepper.qml
+        src/ui/GlassCombo.qml
+        src/ui/GlassColorPicker.qml
         src/ui/SettingsActionButton.qml
         src/ui/ThemeCheckBox.qml
         src/ui/SettingsSection.qml
@@ -99,7 +102,7 @@ if(WIN32)
     )
     target_sources(ClipboardHistory PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/app_icon.rc")
     target_include_directories(ClipboardHistory PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/resources")
-    target_link_libraries(ClipboardHistory PRIVATE Qt6::Network user32 shell32 advapi32 dwmapi)
+    target_link_libraries(ClipboardHistory PRIVATE Qt6::Network user32 gdi32 shell32 advapi32 dwmapi)
 endif()
 
 target_sources(ClipboardHistory PRIVATE resources/app_icons.qrc)

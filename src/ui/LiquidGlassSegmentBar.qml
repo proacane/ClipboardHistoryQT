@@ -24,7 +24,7 @@ Rectangle {
         color: bar.themeTokens.glassLight ? "#e6ffffff" : "#29ffffff"
         border.color: Qt.rgba(bar.themeTokens.textMain.r, bar.themeTokens.textMain.g,
                               bar.themeTokens.textMain.b, 0.14)
-        Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on x { enabled: bar.themeTokens.motionEnabled; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     }
     RowLayout {
         anchors.fill: parent

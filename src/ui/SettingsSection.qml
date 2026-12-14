@@ -16,7 +16,7 @@ Rectangle {
     implicitHeight: sectionLayout.implicitHeight
     color: surfaceColor
     border.color: borderColor
-    radius: 14
+    radius: 12
 
     ColumnLayout {
         id: sectionLayout
@@ -24,13 +24,13 @@ Rectangle {
         spacing: 0
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 62
-            Layout.leftMargin: 18
-            Layout.rightMargin: 18
+            Layout.preferredHeight: Math.max(54, sectionTitles.implicitHeight + 18)
+            Layout.leftMargin: 14
+            Layout.rightMargin: 14
             spacing: 10
             Rectangle {
-                Layout.preferredWidth: 30
-                Layout.preferredHeight: 30
+                Layout.preferredWidth: 26
+                Layout.preferredHeight: 26
                 radius: 8
                 color: Qt.rgba(settingsSection.iconColor.r, settingsSection.iconColor.g,
                                settingsSection.iconColor.b, 0.13)
@@ -42,6 +42,7 @@ Rectangle {
                 }
             }
             ColumnLayout {
+                id: sectionTitles
                 Layout.fillWidth: true
                 spacing: 2
                 Text {
@@ -55,7 +56,7 @@ Rectangle {
                     text: settingsSection.description
                     color: settingsSection.subtitleColor
                     font.pixelSize: 11
-                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
                 }
             }
         }
@@ -67,8 +68,8 @@ Rectangle {
         ColumnLayout {
             id: sectionBody
             Layout.fillWidth: true
-            Layout.leftMargin: 18
-            Layout.rightMargin: 18
+            Layout.leftMargin: 14
+            Layout.rightMargin: 14
             Layout.topMargin: 14
             Layout.bottomMargin: 16
             spacing: 12

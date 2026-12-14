@@ -7,23 +7,28 @@ CheckBox {
     required property var themeTokens
     spacing: 8
     implicitHeight: 30
+    leftPadding: 0
+    rightPadding: 0
     indicator: Rectangle {
         x: themedCheckBox.leftPadding
-        y: themedCheckBox.height / 2 - height / 2
-        implicitWidth: 18
-        implicitHeight: 18
-        radius: 5
-        color: themedCheckBox.checked ? themedCheckBox.themeTokens.accent : themedCheckBox.themeTokens.inputSurface
-        border.color: themedCheckBox.activeFocus || themedCheckBox.checked
-                      ? themedCheckBox.themeTokens.accent : themedCheckBox.themeTokens.line
-        border.width: themedCheckBox.activeFocus ? 2 : 1
-        Text {
-            anchors.centerIn: parent
-            visible: themedCheckBox.checked
-            text: "✓"
-            color: themedCheckBox.themeTokens.onAccent
-            font.pixelSize: 12
-            font.bold: true
+        y: (themedCheckBox.height - height) / 2
+        implicitWidth: 34
+        implicitHeight: 20
+        radius: 10
+        color: themedCheckBox.checked ? themedCheckBox.themeTokens.accent : themedCheckBox.themeTokens.tagSurface
+        border.color: themedCheckBox.visualFocus ? themedCheckBox.themeTokens.accent : themedCheckBox.themeTokens.line
+        opacity: themedCheckBox.enabled ? 1 : 0.55
+        Rectangle {
+            x: themedCheckBox.checked ? 16 : 2
+            y: 2
+            width: 16
+            height: 16
+            radius: 8
+            color: themedCheckBox.checked ? "#ffffff" : themedCheckBox.themeTokens.textMuted
+            Behavior on x {
+                enabled: themedCheckBox.themeTokens.motionEnabled
+                NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+            }
         }
     }
     contentItem: Text {

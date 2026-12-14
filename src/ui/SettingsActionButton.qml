@@ -6,9 +6,10 @@ Button {
     id: actionButton
     required property var themeTokens
     property bool primaryAction: false
-    implicitHeight: 36
+    implicitHeight: 32
+    horizontalPadding: 12
     background: Rectangle {
-        radius: 7
+        radius: 9
         color: actionButton.primaryAction
                ? (actionButton.enabled
                   ? (actionButton.down ? Qt.darker(actionButton.themeTokens.accent, 1.12) : actionButton.themeTokens.accent)

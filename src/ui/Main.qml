@@ -57,16 +57,36 @@ ApplicationWindow {
     property bool storageErrorIsFailure: false
     property string pendingStorageDirectory: appPaths.currentDataDirectory
     property bool settingsPageVisible: false
+    property bool pickingColor: false
     property bool pendingHotkeySettings: false
     onSettingsPageVisibleChanged: {
-        if (settingsPageVisible) settingsPageLoader.active = true
-        else {
+        if (settingsPageVisible) {
+            if (settingsPageLoader.status === Loader.Ready) workbenchMotion.play(1)
+            settingsPageLoader.active = true
+        } else {
             window.pendingHotkeySettings = false
             window.cancelHotkeyCapture()
         }
     }
     property string historyMessage: ""
     property string selectedCategory: "全部"
+    readonly property bool motionEnabled: Qt.platform.os !== "windows" || windowsPlatform.animationsEnabled()
+
+    component PageMotion: ParallelAnimation {
+        required property Item page
+        required property Translate offset
+        function play(direction) {
+            if (!window.motionEnabled || !direction) return
+            if (!running) {
+                offset.x = direction > 0 ? 14 : -14
+                page.opacity = 0.42
+            }
+            restart()
+        }
+        NumberAnimation { target: page; property: "opacity"; to: 1; duration: 155; easing.type: Easing.OutQuad }
+        NumberAnimation { target: offset; property: "x"; to: 0; duration: 235; easing.type: Easing.OutCubic }
+    }
+
     property string hotkeyDraft: "Ctrl+Shift+V"
     property bool hotkeyCaptureActive: false
     property string legacyDatabasePath: ""
@@ -771,7 +791,7 @@ ApplicationWindow {
         z: 1
         width: parent.width
         y: 5
-        height: 7
+        height: 5
         Accessible.name: "拖动窗口"
         onPressed: window.startSystemMove()
     }
@@ -833,7 +853,7 @@ ApplicationWindow {
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 49
+                Layout.preferredHeight: 39
                 spacing: 3
             TextField {
                 id: searchField
@@ -842,12 +862,12 @@ ApplicationWindow {
                     return match ? match[1] : ""
                 }
                 Layout.fillWidth: true
-                Layout.preferredHeight: 40
-                placeholderText: "搜索历史、note:备注、type:image、is:favorite…"
+                Layout.preferredHeight: 31
+                placeholderText: "搜索历史、note:备注、type:image…"
                 onTextEdited: searchTimer.restart()
                 leftPadding: 26
                 rightPadding: syntaxHint.length > 0 ? 116 : 34
-                font.pixelSize: 13
+                font.pixelSize: 12
                 color: window.textMain
                 placeholderTextColor: window.textMuted
                 selectionColor: window.accent
@@ -983,12 +1003,14 @@ ApplicationWindow {
                 color: window.line
             }
             LiquidGlassSegmentBar {
-                Layout.topMargin: 8
+                Layout.topMargin: 5
                 Layout.fillWidth: true
-                Layout.preferredHeight: 35
+                Layout.preferredHeight: 33
                 themeTokens: window
                 currentCategory: window.selectedCategory
                 onCategorySelected: function(category) {
+                    if (window.selectedCategory === category) return
+                    historyMotion.play(categories.indexOf(category) - selectedIndex)
                     window.selectedCategory = category
                     window.refreshFilteredHistory()
                 }
@@ -1007,6 +1029,8 @@ ApplicationWindow {
 
         ListView {
             id: clipList
+            transform: Translate { id: historyOffset }
+            PageMotion { id: historyMotion; page: clipList; offset: historyOffset }
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -2395,13 +2419,14 @@ ApplicationWindow {
         }
         Shortcut {
             sequence: "Escape"
-            enabled: !window.hotkeyCaptureActive && !hotkeyErrorDialog.visible && !restoreConfirmDialog.visible
+            enabled: !window.pickingColor && !window.hotkeyCaptureActive && !hotkeyErrorDialog.visible && !restoreConfirmDialog.visible
                      && !(clearDialogLoader.item && clearDialogLoader.item.visible)
                      && !(importDialogLoader.item && importDialogLoader.item.visible)
             onActivated: window.settingsPageVisible = false
         }
         Shortcut {
             sequence: "Ctrl+,"
+            enabled: !window.pickingColor
             onActivated: window.settingsPageVisible = false
         }
         Rectangle {
@@ -2448,6 +2473,7 @@ ApplicationWindow {
                     Accessible.name: "关闭设置并打开历史窗口"
                     onClicked: {
                         window.settingsPageVisible = false
+                        historyMotion.play(-1)
                         if (Qt.platform.os === "windows")
                             windowsPlatform.showWindow()
                         else
@@ -2467,7 +2493,10 @@ ApplicationWindow {
         id: settingsPageLoader
         active: false
         asynchronous: true
+        transform: Translate { id: workbenchOffset }
+        PageMotion { id: workbenchMotion; page: settingsPageLoader; offset: workbenchOffset }
         onLoaded: {
+            workbenchMotion.play(1)
             if (window.pendingHotkeySettings) Qt.callLater(item.focusHotkeySettings)
         }
         anchors.top: settingsHeader.bottom
@@ -2479,10 +2508,16 @@ ApplicationWindow {
         id: settingsPage
         property alias hotkeyControl: hotkeyCaptureButton
         property string activeSection: "glass"
+        readonly property var sections: ["glass", "general", "privacy", "storage"]
+        readonly property int sectionIndex: sections.indexOf(activeSection)
+        property int previousIndex: 0
         objectName: "settingsWorkbench"
         onActiveSectionChanged: {
             window.cancelHotkeyCapture()
             settingsScroll.contentItem.contentY = 0
+            const next = sections.indexOf(activeSection)
+            settingsMotion.play(next - previousIndex)
+            previousIndex = next
         }
         function focusHotkeySettings() {
             if (!window.settingsPageVisible || !window.pendingHotkeySettings) return
@@ -2498,106 +2533,81 @@ ApplicationWindow {
 
 
 
+        // Only this overlay changes width. The form keeps its full layout while hovering.
         Rectangle {
-            visible: settingsWindow.width > 540
-            width: 156
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            color: window.sidebarSurface
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 8
-                spacing: 6
-                Repeater {
-                    model: [{id:"glass",name:"液态玻璃配色"}, {id:"general",name:"窗口与交互"},
-                            {id:"privacy",name:"快捷键与隐私"}, {id:"storage",name:"清理与存储"}]
-                    delegate: Button {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        text: modelData.name
-                        highlighted: settingsPage.activeSection === modelData.id
-                        required property int index
-                        implicitHeight: 32
-                        background: Rectangle {
-                            radius: 9
-                            color: parent.highlighted ? window.selectedRow : parent.hovered ? window.tileSurface : "transparent"
-                            border.color: parent.visualFocus ? window.accent : "transparent"
-                        }
-                        contentItem: Row {
-                            spacing: 8
-                            VectorIcon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                iconName: ["palette","window","keyboard","database"][index]
-                                iconSize: 15
-                                iconColor: highlighted ? window.accent : window.textMuted
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: modelData.name
-                                color: window.textMain
-                                font.pixelSize: 12
-                                font.bold: highlighted
-                            }
-                        }
-                        onClicked: settingsPage.activeSection = modelData.id
-                    }
-                }
-                Item { Layout.fillHeight: true }
+            id: rail
+            objectName: "settingsRail"
+            z: 3
+            property real reveal: railHover.hovered ? 1 : 0
+            Behavior on reveal {
+                enabled: window.motionEnabled
+                NumberAnimation { duration: 215; easing.type: Easing.OutCubic }
             }
-        }
-        RowLayout {
-            visible: settingsWindow.width <= 540
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            height: 40
-            spacing: 4
-            Repeater {
-                model: [{id:"glass",name:"配色"}, {id:"general",name:"窗口"},
-                        {id:"privacy",name:"隐私"}, {id:"storage",name:"存储"}]
-                delegate: Button {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    text: modelData.name
-                    highlighted: settingsPage.activeSection === modelData.id
+            width: 54 + Math.round(108 * reveal)
+            height: parent.height
+            clip: true
+            color: Qt.tint(window.sidebarSurface, Qt.alpha(window.surface, reveal))
+            Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: window.line }
+            MouseArea { anchors.fill: parent; onWheel: event => event.accepted = true }
+            HoverHandler { id: railHover; blocking: false }
+            Column {
+                width: parent.width
+                y: 10
+                spacing: 5
+                Repeater {
+                    model: ["液态玻璃配色", "窗口与交互", "快捷键与隐私", "清理与存储"]
+                    delegate: Button {
+                        id: navButton
+                        required property string modelData
                         required property int index
-                        implicitHeight: 38
+                        x: 8
+                        width: rail.width - 16
+                        height: 38
+                        padding: 0
+                        Accessible.name: modelData
+                        highlighted: settingsPage.sectionIndex === index
+                        onClicked: settingsPage.activeSection = settingsPage.sections[index]
                         background: Rectangle {
-                            radius: 9
-                            color: parent.highlighted ? window.selectedRow : parent.hovered ? window.tileSurface : "transparent"
-                            border.color: parent.visualFocus ? window.accent : "transparent"
+                            radius: 10
+                            color: navButton.highlighted ? window.selectedRow :
+                                   navButton.hovered ? window.tileSurface : "transparent"
+                            border.color: navButton.visualFocus ? window.accent : "transparent"
                         }
-                        contentItem: Row {
-                            spacing: 8
+                        contentItem: Item {
                             VectorIcon {
+                                x: 11
                                 anchors.verticalCenter: parent.verticalCenter
-                                iconName: ["palette","window","keyboard","database"][index]
-                                iconSize: 15
-                                iconColor: highlighted ? window.accent : window.textMuted
+                                iconSize: 16
+                                iconName: ["palette", "window", "keyboard", "database"][navButton.index]
+                                iconColor: navButton.highlighted ? window.accent : window.textMuted
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: modelData.name
-                                color: window.textMain
+                                x: 36 + (1 - rail.reveal) * 8
+                                opacity: rail.reveal
+                                text: navButton.modelData
+                                color: navButton.highlighted ? window.textMain : window.textMuted
                                 font.pixelSize: 12
-                                font.bold: highlighted
+                                font.weight: navButton.highlighted ? Font.DemiBold : Font.Normal
                             }
                         }
-                    onClicked: settingsPage.activeSection = modelData.id
+                    }
                 }
             }
         }
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.leftMargin: settingsWindow.width > 540 ? 156 : 0
-            anchors.topMargin: settingsWindow.width <= 540 ? 40 : 0
+            anchors.leftMargin: 54
             spacing: 0
 
             ScrollView {
                 id: settingsScroll
                 objectName: "settingsScroll"
+                contentWidth: availableWidth
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                transform: Translate { id: settingsOffset }
+                PageMotion { id: settingsMotion; page: settingsScroll; offset: settingsOffset }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 padding: 14
@@ -2634,73 +2644,13 @@ ApplicationWindow {
                             wrapMode: Text.Wrap
                         }
                     }
-                    ComboBox {
-                        id: closeActionCombo
-                        Layout.preferredWidth: 190
-                        Layout.preferredHeight: 38
+                    GlassCombo {
+                        themeTokens: window
+                        Layout.preferredWidth: 136
                         model: ["每次询问", "保存到托盘", "直接退出"]
                         currentIndex: appSettings.closeAction === "tray" ? 1 : appSettings.closeAction === "exit" ? 2 : 0
                         Accessible.name: "右上角关闭按钮行为"
                         onActivated: appSettings.closeAction = ["ask", "tray", "exit"][currentIndex]
-                        background: Rectangle {
-                            radius: 7
-                            color: closeActionCombo.down ? window.selectedRow : window.inputSurface
-                            border.color: closeActionCombo.activeFocus ? window.accent : window.line
-                        }
-                        contentItem: Text {
-                            leftPadding: 12
-                            rightPadding: 30
-                            text: closeActionCombo.displayText
-                            color: window.textMain
-                            font.pixelSize: 11
-                            verticalAlignment: Text.AlignVCenter
-                            elide: Text.ElideRight
-                        }
-                        indicator: Text {
-                            x: closeActionCombo.width - width - 11
-                            y: (closeActionCombo.height - height) / 2
-                            text: closeActionCombo.popup.visible ? "⌃" : "⌄"
-                            color: window.accent
-                            font.family: "Segoe UI Symbol"
-                            font.pixelSize: 16
-                        }
-                        delegate: ItemDelegate {
-                            id: closeActionDelegate
-                            required property int index
-                            required property string modelData
-                            width: closeActionCombo.width
-                            height: 36
-                            highlighted: closeActionCombo.highlightedIndex === index
-                            background: Rectangle {
-                                radius: 5
-                                color: parent.highlighted ? window.selectedRow : "transparent"
-                            }
-                            contentItem: Text {
-                                text: modelData
-                                leftPadding: 10
-                                color: closeActionDelegate.highlighted ? window.accent : window.textMain
-                                font.pixelSize: 11
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                        }
-                        popup: Popup {
-                            y: closeActionCombo.height + 4
-                            width: closeActionCombo.width
-                            implicitHeight: Math.min(contentItem.implicitHeight + 8, 132)
-                            padding: 4
-                            contentItem: ListView {
-                                clip: true
-                                implicitHeight: contentHeight
-                                model: closeActionCombo.popup.visible ? closeActionCombo.delegateModel : null
-                                currentIndex: closeActionCombo.highlightedIndex
-                                boundsBehavior: Flickable.StopAtBounds
-                            }
-                            background: Rectangle {
-                                radius: 8
-                                color: window.surface
-                                border.color: window.line
-                            }
-                        }
                     }
                 }
                 Rectangle { Layout.fillWidth: true; height: 1; color: window.line }
@@ -2856,9 +2806,8 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 visible: settingsPage.activeSection === "general"
                 heading: "窗口尺寸"
-                description: "Qt 逻辑像素：宽度 " + window.minimumWindowWidth + "–" + window.maximumAllowedWindowWidth
-                              + " px，高度 " + window.minimumWindowHeight + "–"
-                              + window.maximumAllowedWindowHeight + " px；未锁定时拖动窗口会自动记录尺寸"
+                description: "宽 " + window.minimumWindowWidth + "–" + window.maximumAllowedWindowWidth
+                             + " px， 高 " + window.minimumWindowHeight + "–" + window.maximumAllowedWindowHeight + " px"
                 iconText: "resize"
                 iconColor: window.accent
                 surfaceColor: window.cardSurface
@@ -2870,7 +2819,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     spacing: 14
                     Item {
-                        Layout.preferredWidth: 158
+                        Layout.preferredWidth: 116
                         Layout.preferredHeight: 84
                         readonly property real previewScale: Math.min(145 / Math.max(1, window.width),
                                                                        68 / Math.max(1, window.height))
@@ -2918,153 +2867,40 @@ ApplicationWindow {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
-                    Text {
-                        text: "宽"
-                        color: window.textMain
-                        font.pixelSize: 11
-                    }
-                    SpinBox {
-                        id: windowWidthSpinBox
-                        Layout.preferredWidth: 132
-                        Layout.preferredHeight: 36
+                    spacing: 8
+                    Text { text: "宽"; color: window.textMuted; font.pixelSize: 12 }
+                    GlassStepper {
+                        themeTokens: window
+                        id: widthControl
+                        objectName: "windowWidthSpinBox"
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
                         from: window.minimumWindowWidth
                         to: window.maximumAllowedWindowWidth
                         stepSize: 10
-                        editable: true
-                        leftPadding: 8
-                        rightPadding: 24
                         enabled: !window.resolutionLocked
                         Accessible.name: "窗口宽度，像素"
                         onValueModified: window.width = value
-                        Binding {
-                            target: windowWidthSpinBox
-                            property: "value"
-                            value: window.width
-                            when: !windowWidthSpinBox.activeFocus
-                        }
-                        contentItem: TextInput {
-                            text: windowWidthSpinBox.displayText
-                            color: window.textMain
-                            selectionColor: window.accent
-                            selectedTextColor: window.onAccent
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            readOnly: !windowWidthSpinBox.editable
-                            validator: windowWidthSpinBox.validator
-                            inputMethodHints: Qt.ImhDigitsOnly
-                        }
-                        up.indicator: Rectangle {
-                            implicitWidth: 18
-                            implicitHeight: 14
-                            x: parent.width - width - 4
-                            y: 4
-                            radius: 3
-                            color: windowWidthSpinBox.hovered ? window.tileSurface : "transparent"
-                            Text {
-                                anchors.centerIn: parent
-                                text: "⌃"
-                                color: window.textMuted
-                                font.pixelSize: 10
-                            }
-                        }
-                        down.indicator: Rectangle {
-                            implicitWidth: 18
-                            implicitHeight: 14
-                            x: parent.width - width - 4
-                            y: parent.height - height - 4
-                            radius: 3
-                            color: windowWidthSpinBox.hovered ? window.tileSurface : "transparent"
-                            Text {
-                                anchors.centerIn: parent
-                                text: "⌄"
-                                color: window.textMuted
-                                font.pixelSize: 10
-                            }
-                        }
-                        background: Rectangle {
-                            radius: 7
-                            color: window.inputSurface
-                            border.color: windowWidthSpinBox.activeFocus ? window.accent : window.line
-                            opacity: windowWidthSpinBox.enabled ? 1 : 0.55
-                        }
+                        Binding on value { restoreMode: Binding.RestoreNone; value: window.width; when: !widthControl.activeFocus }
                     }
-                    Text {
-                        text: "×"
-                        color: window.textMuted
-                        font.pixelSize: 14
-                    }
-                    Text {
-                        text: "高"
-                        color: window.textMain
-                        font.pixelSize: 11
-                    }
-                    SpinBox {
-                        id: windowHeightSpinBox
-                        Layout.preferredWidth: 132
-                        Layout.preferredHeight: 36
+                    Text { text: "高"; color: window.textMuted; font.pixelSize: 12 }
+                    GlassStepper {
+                        themeTokens: window
+                        id: heightControl
+                        objectName: "windowHeightSpinBox"
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
                         from: window.minimumWindowHeight
                         to: window.maximumAllowedWindowHeight
                         stepSize: 10
-                        editable: true
-                        leftPadding: 8
-                        rightPadding: 24
                         enabled: !window.resolutionLocked
                         Accessible.name: "窗口高度，像素"
                         onValueModified: window.height = value
-                        Binding {
-                            target: windowHeightSpinBox
-                            property: "value"
-                            value: window.height
-                            when: !windowHeightSpinBox.activeFocus
-                        }
-                        contentItem: TextInput {
-                            text: windowHeightSpinBox.displayText
-                            color: window.textMain
-                            selectionColor: window.accent
-                            selectedTextColor: window.onAccent
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            readOnly: !windowHeightSpinBox.editable
-                            validator: windowHeightSpinBox.validator
-                            inputMethodHints: Qt.ImhDigitsOnly
-                        }
-                        up.indicator: Rectangle {
-                            implicitWidth: 18
-                            implicitHeight: 14
-                            x: parent.width - width - 4
-                            y: 4
-                            radius: 3
-                            color: windowHeightSpinBox.hovered ? window.tileSurface : "transparent"
-                            Text {
-                                anchors.centerIn: parent
-                                text: "⌃"
-                                color: window.textMuted
-                                font.pixelSize: 10
-                            }
-                        }
-                        down.indicator: Rectangle {
-                            implicitWidth: 18
-                            implicitHeight: 14
-                            x: parent.width - width - 4
-                            y: parent.height - height - 4
-                            radius: 3
-                            color: windowHeightSpinBox.hovered ? window.tileSurface : "transparent"
-                            Text {
-                                anchors.centerIn: parent
-                                text: "⌄"
-                                color: window.textMuted
-                                font.pixelSize: 10
-                            }
-                        }
-                        background: Rectangle {
-                            radius: 7
-                            color: window.inputSurface
-                            border.color: windowHeightSpinBox.activeFocus ? window.accent : window.line
-                            opacity: windowHeightSpinBox.enabled ? 1 : 0.55
-                        }
+                        Binding on value { restoreMode: Binding.RestoreNone; value: window.height; when: !heightControl.activeFocus }
                     }
-                    Item { Layout.fillWidth: true }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
                     ThemeCheckBox {
                         id: resolutionLockCheckBox
                         themeTokens: window
@@ -3122,7 +2958,9 @@ ApplicationWindow {
                         }
                         Button {
                             id: hotkeyCaptureButton
-                            Layout.preferredWidth: 190
+                            Layout.preferredWidth: 164
+                            Layout.preferredHeight: 36
+                            padding: 0
                             activeFocusOnTab: true
                             text: window.hotkeyCaptureActive ? "请按下组合键…（Esc 取消）" :
                                   (appSettings.globalHotkey.length > 0 ? appSettings.globalHotkey : "尚未设置")
@@ -3141,16 +2979,35 @@ ApplicationWindow {
                                 window.applyCapturedHotkey(event.key, event.modifiers)
                             }
                             background: Rectangle {
-                                radius: 5
-                                color: hotkeyCaptureButton.activeFocus ? window.tileSurface : window.inputSurface
-                                border.color: window.hotkeyCaptureActive ? window.accent : window.line
+                                radius: 10
+                                color: hotkeyCaptureButton.hovered ? window.selectedRow : window.inputSurface
+                                border.color: hotkeyCaptureButton.activeFocus ? window.accent : window.line
                             }
-                            contentItem: Text {
-                                text: hotkeyCaptureButton.text
-                                color: window.hotkeyCaptureActive ? window.accent : window.textMain
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                font.pixelSize: 12
+                            contentItem: Item {
+                                Row {
+                                    anchors.centerIn: parent
+                                    spacing: 4
+                                    scale: Math.min(1, (parent.width - 10) / Math.max(1, implicitWidth))
+                                    Repeater {
+                                        model: window.hotkeyCaptureActive ? ["按键录制中 · Esc 取消"] : hotkeyCaptureButton.text.split("+")
+                                        delegate: Rectangle {
+                                            required property string modelData
+                                            implicitWidth: keyText.implicitWidth + 12
+                                            implicitHeight: 23
+                                            radius: 6
+                                            color: window.tileSurface
+                                            border.color: window.line
+                                            Text {
+                                                id: keyText
+                                                anchors.centerIn: parent
+                                                text: modelData
+                                                color: window.hotkeyCaptureActive ? window.accent : window.textMain
+                                                font.pixelSize: 11
+                                                font.weight: Font.DemiBold
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -3183,7 +3040,8 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 12
                         Text { text: "保留最近"; color: window.textMain }
-                        SpinBox {
+                        GlassStepper {
+                            themeTokens: window
                             id: retentionDuration
                             Layout.preferredWidth: 140
                             enabled: retentionEnabled.checked
@@ -3193,27 +3051,16 @@ ApplicationWindow {
                                    ? (retentionUnit.currentIndex === 1 ? appSettings.retentionHours / 24
                                                                        : appSettings.retentionHours) : 30
                             editable: true
-                            palette.text: window.textMain
-                            palette.buttonText: window.textMain
-                            palette.button: window.inputSurface
-                            palette.base: window.inputSurface
-                            palette.highlight: window.accent
                             Accessible.name: "非收藏历史保留时长"
-                            background: Rectangle { radius: 5; color: window.inputSurface; border.color: parent.activeFocus ? window.accent : window.line }
                         }
-                        ComboBox {
+                        GlassCombo {
+                            themeTokens: window
                             id: retentionUnit
                             Layout.preferredWidth: 90
                             enabled: retentionEnabled.checked
                             model: ["小时", "天"]
                             currentIndex: appSettings.retentionHours === 0 || appSettings.retentionHours % 24 === 0 ? 1 : 0
-                            palette.text: window.textMain
-                            palette.buttonText: window.textMain
-                            palette.button: window.inputSurface
-                            palette.base: window.surface
-                            palette.highlight: window.accent
                             Accessible.name: "保留时长单位"
-                            background: Rectangle { radius: 5; color: window.inputSurface; border.color: parent.activeFocus ? window.accent : window.line }
                         }
                         Item { Layout.fillWidth: true }
                     }
@@ -3284,7 +3131,8 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 12
                         Text { text: "最多保存"; color: window.textMain }
-                        SpinBox {
+                        GlassStepper {
+                            themeTokens: window
                             id: maximumEntriesValue
                             Layout.preferredWidth: 160
                             enabled: maximumEntriesEnabled.checked
@@ -3292,13 +3140,7 @@ ApplicationWindow {
                             to: 2147483647
                             value: appSettings.maximumEntries > 0 ? appSettings.maximumEntries : 10000
                             editable: true
-                            palette.text: window.textMain
-                            palette.buttonText: window.textMain
-                            palette.button: window.inputSurface
-                            palette.base: window.inputSurface
-                            palette.highlight: window.accent
                             Accessible.name: "历史总条目数量上限"
-                            background: Rectangle { radius: 5; color: window.inputSurface; border.color: parent.activeFocus ? window.accent : window.line }
                         }
                         Text { text: "条"; color: window.textMain }
                         Item { Layout.fillWidth: true }
@@ -3405,7 +3247,8 @@ ApplicationWindow {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        SpinBox {
+                        GlassStepper {
+                            themeTokens: window
                             id: storageLimitInput
                             from: 0
                             to: 1048576

@@ -43,8 +43,8 @@ Item {
     width: iconSize
     height: iconSize
 
-    // Rasterize only on the software backend, which can paint paths past a ListView clip.
-    layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
+    // Fractional scale factors can crop the top of a software layer.
+    layer.enabled: GraphicsInfo.api === GraphicsInfo.Software && Screen.devicePixelRatio === 1
 
     Shape {
         width: 24
