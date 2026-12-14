@@ -69,13 +69,11 @@ Windows 10 1809+ / 11 · x64 · 本地存储 · [MIT 开源](LICENSE)
 在「清理与存储」中按保留时长、条目数量或占用空间设置上限。**收藏可避开自动清理，单独写备注不能。** 重新复制同一内容会刷新保留时间。收藏较多时，实际数量或占用空间可能超过上限。清理文件记录不会删除源文件。
 
 <details>
-<summary>数据放在哪里？如何备份、换目录或升级？</summary>
+<summary>数据放在哪里？如何备份或更换目录？</summary>
 
-- 安装版默认使用 `%LOCALAPPDATA%\ClipboardHistory\data`，便携版默认使用程序旁的 `data`。旧安装会继续使用原数据路径。
+- 安装版默认使用 `%LOCALAPPDATA%\ClipboardHistory\data`，便携版默认使用程序旁的 `data`。
 - 在「清理与存储 → 备份与恢复」创建备份，妥善保管含历史、图片和偏好的备份目录。选择恢复后，下次启动时切换。
 - 迁移时选择已有、可写的空目录。下次启动会复制数据并切换，保留原目录。详见[存储设计](docs/STORAGE.md)。
-- 升级前备份完整数据目录，从托盘退出旧版，再运行安装包。便携版转安装版时请选择原程序目录。旧数据库会升级至 v6，旧程序无法直接打开升级后的数据库。
-- 旧 JSON 主题文件会保留，当前界面不再加载或导入这些主题。
 
 </details>
 
@@ -130,7 +128,7 @@ v1.0.0 在 Windows x64 上通过 Debug 和 Release 各 12 项 CTest，覆盖窗�
 src/app/               程序启动、图形缓存
 src/core/history/      采集、模型、队列、数据库和图片存储
 src/core/settings/     数据路径与配置
-src/core/import/       旧版数据只读导入
+src/core/import/       数据只读导入
 src/core/logging/      独立隐私日志模块
 src/platform/windows/ 托盘、热键、单实例、自启动、焦点恢复
 src/ui/                QML 页面、主题默认值
