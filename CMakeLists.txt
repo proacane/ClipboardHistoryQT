@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(ClipboardHistory
-    VERSION 0.3.0
+    VERSION 1.0.0
     DESCRIPTION "A local-first clipboard history manager"
     LANGUAGES CXX
 )
@@ -36,6 +36,8 @@ qt_add_qml_module(ClipboardHistory
     VERSION 1.0
     QML_FILES
         src/ui/Main.qml
+        src/ui/SyncedSettingsWindow.qml
+        src/ui/HistorySearchField.qml
         src/ui/GlassStepper.qml
         src/ui/GlassCombo.qml
         src/ui/GlassColorPicker.qml
@@ -151,6 +153,21 @@ if(BUILD_TESTING)
     add_test(NAME storage_backup_restore_test COMMAND app_paths_test --backup-restore)
     set_tests_properties(storage_backup_restore_test PROPERTIES
         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-scratch" TIMEOUT 30)
+
+    find_package(Qt6 6.11 REQUIRED COMPONENTS Test)
+    add_executable(history_search_field_test tests/history_search_field_test.cpp)
+    target_link_libraries(history_search_field_test PRIVATE Qt6::Quick Qt6::Test)
+    target_compile_definitions(history_search_field_test PRIVATE
+        SEARCH_FIELD_QML="${CMAKE_CURRENT_SOURCE_DIR}/src/ui/HistorySearchField.qml")
+    add_test(NAME history_search_field_test COMMAND history_search_field_test)
+    set_tests_properties(history_search_field_test PROPERTIES TIMEOUT 20)
+
+    add_executable(window_size_sync_test tests/window_size_sync_test.cpp)
+    target_link_libraries(window_size_sync_test PRIVATE Qt6::Quick)
+    target_compile_definitions(window_size_sync_test PRIVATE
+        SETTINGS_WINDOW_QML="${CMAKE_CURRENT_SOURCE_DIR}/src/ui/SyncedSettingsWindow.qml")
+    add_test(NAME window_size_sync_test COMMAND window_size_sync_test)
+    set_tests_properties(window_size_sync_test PROPERTIES TIMEOUT 20)
 
     add_executable(history_image_preview_test tests/history_image_preview_test.cpp
         src/core/history/image_store.cpp)

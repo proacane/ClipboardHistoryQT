@@ -78,7 +78,7 @@ const std::array<AppSettings::Setting, AppSettings::FieldCount> AppSettings::def
     {"ThemeMigration", "importedThemesJson", QStringLiteral("[]")},
     {"ThemeMigration", "customThemeJson", QString()},
     {"Window", "windowSizeWidth", 600},
-    {"Window", "windowSizeHeight", 660},
+    {"Window", "windowSizeHeight", 460},
     {"Window", "resolutionLocked", false},
     {"Window", "alwaysOnTop", false},
     {"Window", "autoHideOnBlur", false},

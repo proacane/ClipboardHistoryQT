@@ -463,6 +463,18 @@ bool WindowsPlatformController::setAutoStartEnabled(bool enabled)
     return true;
 }
 
+void WindowsPlatformController::keepWindowOnScreen(QObject *target) const
+{
+    auto *window = qobject_cast<QWindow *>(target);
+    if (!window || !window->screen())
+        return;
+    const QRect area = window->screen()->availableGeometry();
+    if (!area.contains(window->geometry())) {
+        window->setPosition(qBound(area.x(), window->x(), area.x() + qMax(0, area.width() - window->width())),
+                            qBound(area.y(), window->y(), area.y() + qMax(0, area.height() - window->height())));
+    }
+}
+
 void WindowsPlatformController::centerWindow(QObject *target) const
 {
     auto *window = qobject_cast<QWindow *>(target);

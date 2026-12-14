@@ -1,8 +1,8 @@
-# Third-party runtime notices — Clipboard History 0.3.0
+# Third-party runtime notices — Clipboard History 1.0.0
 
 Clipboard History original application code is MIT licensed; see LICENSE.
 The application source and build instructions are available at:
-https://github.com/proacane/ClipboardHistoryQT/tree/main
+https://github.com/proacane/ClipboardHistoryQT/tree/v1.0.0
 
 This distribution dynamically links unmodified Qt 6.11.1 libraries and plugins
 from the official Windows MinGW kit, including Qt Core, Gui, Network, SQL, QML,

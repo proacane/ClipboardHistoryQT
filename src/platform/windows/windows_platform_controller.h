@@ -41,6 +41,7 @@ public:
     Q_INVOKABLE bool animationsEnabled() const;
     Q_INVOKABLE QString pickCursorColor() const;
     Q_INVOKABLE bool enableGlass(QObject *target, bool dark);
+    Q_INVOKABLE void keepWindowOnScreen(QObject *target) const;
     Q_INVOKABLE void centerWindow(QObject *target) const;
     Q_INVOKABLE void showWindow();
     Q_INVOKABLE bool pasteToPreviousWindow();

@@ -116,6 +116,7 @@ bool migrateAndReopen(const QString &path)
 bool newGlassDefault(const QString &path)
 {
     AppSettings fresh(path);
+    CHECK(fresh.windowSizeWidth() == 600 && fresh.windowSizeHeight() == 460);
     CHECK(fresh.errorString().isEmpty());
     CHECK(fresh.themeMode() == QStringLiteral("液态玻璃"));
     CHECK(fresh.glassPreset() == QStringLiteral("aurora"));

@@ -1,6 +1,10 @@
 # ClipboardHistoryQT · 剪贴板历史
 
-基于 **Qt Quick / QML + C++17 + SQLite** 的本地剪贴板历史工具。保存复制过的文本、链接、图片和文件记录，按类型查找、收藏，并快速复制回原来的应用。
+按 **Ctrl + Shift + V** 找回复制过的文字、链接、图片和文件路径。直接在列表里展开长文和图片，为常用内容加备注或收藏。历史记录保存在本机。
+
+**[下载安装版](https://github.com/proacane/ClipboardHistoryQT/releases/download/v1.0.0/ClipboardHistory-1.0.0-Windows-x64-Setup.exe)** · [下载便携版](https://github.com/proacane/ClipboardHistoryQT/releases/download/v1.0.0/ClipboardHistory-1.0.0-Windows-x64-Portable.zip) · [发行说明与校验值](https://github.com/proacane/ClipboardHistoryQT/releases/latest)
+
+Windows 10 1809 及以上 x64 · Qt Quick / QML · C++17 · SQLite · MIT
 
 这是 [ClipboardHistory](https://github.com/proacane/ClipboardHistory) 的重构项目，当前优先支持 Windows 10，采用 **MIT** 许可证。Linux 平台集成尚未完成。
 
@@ -26,8 +30,8 @@
 
 ## 快速上手
 
-1. 在 [Releases](https://github.com/proacane/ClipboardHistoryQT/releases/latest) 下载 Windows x64 的 `Setup.exe` 安装包，或从源码构建。
-2. 运行安装包，默认安装到当前用户的可写目录，无需管理员权限。
+1. 日常使用推荐安装版，无需管理员权限。选择便携版时，请将 ZIP 完整解压到可写目录。
+2. 从开始菜单或解压目录运行 `ClipboardHistory.exe`。首次启动窗口为 600 × 460，拖动边缘调整后会自动记住尺寸。
 3. 复制一些内容，使用默认 `Ctrl+Shift+V` 呼出窗口，或从托盘打开。
 4. 在设置中选择玻璃配色、录制快捷键，并按需要开启自动粘贴、自启动及清理规则。
 
@@ -94,9 +98,9 @@ $taskBuildDir = ".\build\Release"
 
 ## 验证状态
 
-本公开仓库提供主程序源代码，测试、性能基准、内部开发文档及 agent 配置保留在本地开发环境，不参与主程序编译。直接拉取本仓库后即可使用 Qt Creator 或上述命令构建，无需 Qt Test。
+v1.0.0 在 Windows x64 上通过 Debug 和 Release 各 12 项 CTest，覆盖窗口尺寸同步、搜索框交互、图片预览与存储等功能。默认构建测试需要 Qt Test，仅构建应用时可在配置阶段添加 `-DBUILD_TESTING=OFF`。
 
-当前仍为试用阶段，完整性能及发布验收尚未完成。截至 2026-11-01，Release 的 11 个 CTest 模块及新版界面原生专项通过；安装升级测试覆盖默认与外部数据目录，验证配置、历史、图片、收藏、备注及主题保留。50 万条无结果搜索曾超出候选目标；主程序冷启动、持续 GPU 帧时间、长期后台资源、全部 DPI 及干净系统部署仍需补充验证。
+50 万条记录下的无结果搜索曾超出性能目标。完整的长期资源占用、各档 DPI 和干净系统部署验证仍待完成。
 
 ## 代码结构与贡献
 

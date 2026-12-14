@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "0.3.0"
+  #define AppVersion "1.0.0"
 #endif
 #ifndef PackageDir
   #define PackageDir "..\..\dist\ClipboardHistory-" + AppVersion + "-Windows-x64"

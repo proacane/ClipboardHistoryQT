@@ -11,7 +11,7 @@ ApplicationWindow {
     id: window
 
     width: 600
-    height: 660
+    height: 460
     minimumWidth: resolutionLocked ? lockedWindowWidth : minimumWindowWidth
     maximumWidth: resolutionLocked ? lockedWindowWidth : maximumAllowedWindowWidth
     minimumHeight: resolutionLocked ? lockedWindowHeight : minimumWindowHeight
@@ -44,7 +44,7 @@ ApplicationWindow {
         if (!active && window.autoHideOnBlur && !window.alwaysOnTop
                 && Qt.platform.os === "windows" && windowsPlatform.trayAvailable
                 && !hotkeyErrorDialog.visible && !closeChoiceDialog.visible
-                && !entryContextMenu.visible && !noteEditorDialog.visible
+                && !entryContextMenu.visible && !searchField.menuOpen && !noteEditorDialog.visible
                 && !(deleteDialogLoader.item && deleteDialogLoader.item.visible)
                 && !(clearDialogLoader.item && clearDialogLoader.item.visible)
                 && !(importDialogLoader.item && importDialogLoader.item.visible)) {
@@ -596,6 +596,13 @@ ApplicationWindow {
         function onInitializationFailed(status) { window.showStatusMessage("历史数据库初始化失败。") }
     }
 
+    Connections {
+        target: Qt.application
+        function onAboutToQuit() {
+            if (windowSizeSaveTimer.running) window.saveWindowResolution()
+        }
+    }
+
     Timer {
         id: windowSizeSaveTimer
         interval: 250
@@ -636,7 +643,7 @@ ApplicationWindow {
         sequence: "Escape"
         enabled: !window.hotkeyCaptureActive
                  && !hotkeyErrorDialog.visible && !closeChoiceDialog.visible
-                 && !entryContextMenu.visible && !noteEditorDialog.visible
+                 && !entryContextMenu.visible && !searchField.menuOpen && !noteEditorDialog.visible
                  && !(deleteDialogLoader.item && deleteDialogLoader.item.visible)
                  && !(clearDialogLoader.item && clearDialogLoader.item.visible)
                  && !(importDialogLoader.item && importDialogLoader.item.visible)
@@ -645,9 +652,8 @@ ApplicationWindow {
                 window.settingsPageVisible = false
                 return
             }
-            if (searchField.text.length > 0) {
-                searchField.text = ""
-                window.refreshFilteredHistory()
+            if (searchField.text.length > 0 || searchField.inputMethodComposing) {
+                searchField.resetSearch()
                 return
             }
             if (window.expandedEntryId !== 0) {
@@ -853,115 +859,44 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 39
                 spacing: 3
-            TextField {
-                id: searchField
-                readonly property string syntaxHint: {
-                    const match = /^(note:|literal:|(?:type:(?:text|link|path|image)|is:favorite)(?= |$))/i.exec(text.trim())
-                    return match ? match[1] : ""
-                }
-                Layout.fillWidth: true
-                Layout.preferredHeight: 31
-                placeholderText: "搜索历史、note:备注、type:image…"
-                onTextEdited: searchTimer.restart()
-                leftPadding: 26
-                rightPadding: syntaxHint.length > 0 ? 116 : 34
-                font.pixelSize: 12
-                color: window.textMain
-                placeholderTextColor: window.textMuted
-                selectionColor: window.accent
-                selectedTextColor: window.onAccent
-                Accessible.name: "搜索历史记录"
-                Keys.onDownPressed: {
-                    if (clipList.count > 0) {
-                        clipList.forceActiveFocus()
-                        if (clipList.currentIndex < 0)
-                            clipList.currentIndex = 0
-                        else if (clipList.currentIndex + 1 < clipList.count)
-                            clipList.currentIndex += 1
+                HistorySearchField {
+                    id: searchField
+                    themeTokens: window
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 31
+                    onTextChanged: {
+                        searchTimer.stop()
+                        if (text.length === 0) window.refreshFilteredHistory()
+                        else searchTimer.start()
                     }
-                }
-                Keys.onReturnPressed: function(event) {
-                    if (clipList.count > 0)
-                        window.triggerCopyAt(clipList.currentIndex >= 0 ? clipList.currentIndex : 0,
-                                             (event.modifiers & Qt.ShiftModifier) !== 0, (event.modifiers & Qt.ControlModifier) !== 0)
-                }
-                Keys.onEnterPressed: function(event) {
-                    if (clipList.count > 0)
-                        window.triggerCopyAt(clipList.currentIndex >= 0 ? clipList.currentIndex : 0,
-                                             (event.modifiers & Qt.ShiftModifier) !== 0, (event.modifiers & Qt.ControlModifier) !== 0)
-                }
-                Keys.onEscapePressed: {
-                    if (text.length > 0) {
-                        text = ""
-                        window.refreshFilteredHistory()
-                    } else if (Qt.platform.os === "windows" && windowsPlatform.trayAvailable) {
-                        window.commitPendingDelete()
-                        windowsPlatform.hideToTray()
-                    }
-                }
-                background: Rectangle {
-                    color: "transparent"
-                    VectorIcon {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 1
-                        anchors.verticalCenter: parent.verticalCenter
-                        iconName: "search"
-                        iconSize: 15
-                        MouseArea {
-                            anchors.fill: parent
-                            anchors.margins: -5
-                            cursorShape: Qt.SizeAllCursor
-                            onPressed: window.startSystemMove()
-                        }
-                        iconColor: searchField.activeFocus ? window.accent : window.textMuted
-                    }
-                    ToolButton {
-                        visible: searchField.text.length > 0
-                        anchors.right: parent.right
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitWidth: 24
-                        implicitHeight: 24
-                        padding: 0
-                        Accessible.name: "清空搜索关键词"
-                        contentItem: Item {
-                            VectorIcon {
-                                anchors.centerIn: parent
-                                iconName: "close"
-                                iconSize: 12
-                                iconColor: parent.parent.hovered ? window.textMain : window.textMuted
-                            }
-                        }
-                        background: Rectangle {
-                            radius: 6
-                            color: parent.hovered ? window.tileSurface : "transparent"
-                        }
-                        onClicked: {
-                            searchField.text = ""
-                            window.refreshFilteredHistory()
-                            searchField.forceActiveFocus()
+                    Keys.onDownPressed: {
+                        if (clipList.count > 0) {
+                            clipList.forceActiveFocus()
+                            if (clipList.currentIndex < 0)
+                                clipList.currentIndex = 0
+                            else if (clipList.currentIndex + 1 < clipList.count)
+                                clipList.currentIndex += 1
                         }
                     }
-                    Rectangle {
-                        visible: searchField.syntaxHint.length > 0
-                        anchors.right: parent.right
-                        anchors.rightMargin: searchField.text.length > 0 ? 36 : 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: syntaxText.implicitWidth + 12
-                        height: 20
-                        radius: 6
-                        color: window.selectedRow
-                        Text {
-                            id: syntaxText
-                            anchors.centerIn: parent
-                            text: searchField.syntaxHint
-                            font.pixelSize: 10
-                            color: window.accent
+                    Keys.onReturnPressed: function(event) {
+                        if (clipList.count > 0)
+                            window.triggerCopyAt(clipList.currentIndex >= 0 ? clipList.currentIndex : 0,
+                                                 (event.modifiers & Qt.ShiftModifier) !== 0, (event.modifiers & Qt.ControlModifier) !== 0)
+                    }
+                    Keys.onEnterPressed: function(event) {
+                        if (clipList.count > 0)
+                            window.triggerCopyAt(clipList.currentIndex >= 0 ? clipList.currentIndex : 0,
+                                                 (event.modifiers & Qt.ShiftModifier) !== 0, (event.modifiers & Qt.ControlModifier) !== 0)
+                    }
+                    Keys.onEscapePressed: {
+                        if (text.length > 0 || inputMethodComposing) {
+                            resetSearch()
+                        } else if (Qt.platform.os === "windows" && windowsPlatform.trayAvailable) {
+                            window.commitPendingDelete()
+                            windowsPlatform.hideToTray()
                         }
                     }
-
                 }
-            }
             Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 28; color: window.line }
             Repeater {
                 model: ["pause", "pin", "settings", "close"]
@@ -2390,18 +2325,15 @@ ApplicationWindow {
     }
     ResizeEdges { host: window; enabled: !window.resolutionLocked }
 
-    Window {
+    SyncedSettingsWindow {
         id: settingsWindow
+        historyWindow: window
         objectName: "settingsWindow"
         title: "剪贴板历史 · 偏好设置"
-        width: 600
-        height: 660
-        minimumWidth: 440
-        minimumHeight: 460
         color: "transparent"
         flags: Qt.Window | Qt.FramelessWindowHint
         WindowGlass { host: settingsWindow }
-        ResizeEdges { host: settingsWindow }
+        ResizeEdges { host: settingsWindow; enabled: !window.resolutionLocked }
         StatusStrip {
             settings: true
             anchors.bottom: parent.bottom
@@ -2515,6 +2447,29 @@ ApplicationWindow {
             const next = sections.indexOf(activeSection)
             settingsMotion.play(next - previousIndex)
             previousIndex = next
+        }
+        function keepSizeControlsVisible() {
+            if (!settingsWindow.visible || activeSection !== "general") return
+            const view = settingsScroll.contentItem
+            if (widthControl.activeFocus || heightControl.activeFocus ||
+                    (view.atYEnd && view.contentY > 0))
+                Qt.callLater(scrollToSizeControls)
+        }
+        function scrollToSizeControls() {
+            if (activeSection !== "general") return
+            const view = settingsScroll.contentItem
+            view.contentY = Math.max(0, view.contentHeight - view.height)
+        }
+        function applyDimension(axis, pixels) {
+            window[axis] = pixels
+            Qt.callLater(scrollToSizeControls)
+            if (Qt.platform.os === "windows")
+                windowsPlatform.keepWindowOnScreen(settingsWindow)
+        }
+        Connections {
+            target: settingsWindow
+            function onHeightChanged() { settingsPage.keepSizeControlsVisible() }
+            function onWidthChanged() { settingsPage.keepSizeControlsVisible() }
         }
         function focusHotkeySettings() {
             if (!window.settingsPageVisible || !window.pendingHotkeySettings) return
@@ -2867,7 +2822,7 @@ ApplicationWindow {
             SettingsSection {
                 Layout.fillWidth: true
                 visible: settingsPage.activeSection === "general"
-                heading: "窗口尺寸"
+                heading: "历史与设置窗口尺寸"
                 description: "宽 " + window.minimumWindowWidth + "–" + window.maximumAllowedWindowWidth
                              + " px， 高 " + window.minimumWindowHeight + "–" + window.maximumAllowedWindowHeight + " px"
                 iconText: "resize"
@@ -2918,7 +2873,7 @@ ApplicationWindow {
                             font.bold: true
                         }
                         Text {
-                            text: window.resolutionLocked ? "尺寸已锁定" : "拖动窗口可调整，尺寸会自动保存"
+                            text: window.resolutionLocked ? "两个窗口的尺寸已锁定" : "拖动任一窗口边缘，两个窗口同步调整并自动保存"
                             color: window.textMuted
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
@@ -2942,8 +2897,8 @@ ApplicationWindow {
                         stepSize: 10
                         enabled: !window.resolutionLocked
                         Accessible.name: "窗口宽度，像素"
-                        onValueModified: window.width = value
-                        Binding on value { restoreMode: Binding.RestoreNone; value: window.width; when: !widthControl.activeFocus }
+                        onValueModified: settingsPage.applyDimension("width", value)
+                        value: window.width
                     }
                     Text { text: "高"; color: window.textMuted; font.pixelSize: 12 }
                     GlassStepper {
@@ -2957,8 +2912,8 @@ ApplicationWindow {
                         stepSize: 10
                         enabled: !window.resolutionLocked
                         Accessible.name: "窗口高度，像素"
-                        onValueModified: window.height = value
-                        Binding on value { restoreMode: Binding.RestoreNone; value: window.height; when: !heightControl.activeFocus }
+                        onValueModified: settingsPage.applyDimension("height", value)
+                        value: window.height
                     }
                 }
                 RowLayout {
@@ -2966,7 +2921,7 @@ ApplicationWindow {
                     ThemeCheckBox {
                         id: resolutionLockCheckBox
                         themeTokens: window
-                        text: "锁定分辨率"
+                        text: "锁定两个窗口的尺寸"
                         checked: window.resolutionLocked
                         Accessible.name: "锁定窗口分辨率，禁止拖拽调整大小"
                         onToggled: {
