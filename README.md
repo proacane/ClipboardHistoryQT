@@ -90,7 +90,7 @@ $taskBuildDir = ".\build\Release"
 
 已有 Qt Creator 构建目录可直接使用，不需要额外建立测试副本。第二次启动会激活已运行实例。
 
-向未安装 Qt 的电脑提供程序时，须部署 Qt DLL、QML 和插件，不能只复制 EXE。可使用 kit 的 `windeployqt --release --qmldir src/ui` 部署到独立目录，并带上 `custom-theme.json`；保持 Qt 与编译器运行库版本一致。
+向未安装 Qt 的电脑提供程序时，须部署 Qt DLL、QML 和插件，不能只复制 EXE。可使用 kit 的 `windeployqt --release --qmldir src/ui` 部署到独立目录，保持 Qt 与编译器运行库版本一致。详见 [Windows 打包说明](packaging/windows/README.md)。
 
 ## 验证状态
 

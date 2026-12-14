@@ -10,10 +10,13 @@ The installer uses the previous installation directory and preserves:
 - themes (imported custom themes)
 - custom-theme.json (the base custom palette)
 
+Version 0.3 uses glass color presets. Legacy JSON themes are preserved but no longer applied.
+
 Program files and Qt runtime files are updated. The application keeps using your existing history location and copies legacy themes to your per-user storage folder. Uninstalling preserves user data.
 
 If you previously used a portable copy instead of this installer, select that copy's existing folder when installing. An unregistered portable folder cannot be located automatically.
 
 升级：请直接运行新版安装包，无需先卸载旧版。开始前从托盘菜单选择“退出”，让待保存的记录写入完成。
 安装包会沿用旧安装目录，并保留历史、图片、偏好设置、外部数据目录指针和主题文件。
+0.3 版使用玻璃配色，旧 JSON 主题文件保留，界面不再应用旧主题。
 首次启动会接入原历史位置，并将旧主题复制到当前用户的存储目录。若旧版为便携版，请在安装时选择原来的程序目录。

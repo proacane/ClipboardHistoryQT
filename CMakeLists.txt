@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(ClipboardHistory
-    VERSION 0.2.0
+    VERSION 0.3.0
     DESCRIPTION "A local-first clipboard history manager"
     LANGUAGES CXX
 )

@@ -1,21 +1,21 @@
 # Windows Release 安装包
 
-使用已构建的 Qt 6.11.1 / MinGW 13.1 / Release 运行库目录制作 Windows 10 1809+ x64 安装包。安装包编译器为 Inno Setup 6.7.3，安装位置 `E:\Tools\InnoSetup`。
+使用已构建的 Qt 6.11.1 / MinGW 13.1 / Release 运行库目录制作 Windows 10 1809+ x64 安装包。安装包编译器为 Inno Setup 6.7.3，可使用解压到 `build/inno673` 的 NuGet 包 `Tools.InnoSetup 6.7.3`。
 
 在仓库根目录运行：
 
 ```powershell
-& 'E:\Tools\InnoSetup\ISCC.exe' packaging/windows/ClipboardHistory.iss
+& '.\build\inno673\tools\ISCC.exe' packaging/windows/ClipboardHistory.iss
 ```
 
-默认输入为 `dist/ClipboardHistory-0.2.0-Windows-x64`。更换运行库目录时传入 `/DPackageDir="绝对路径"`，版本可用 `/DAppVersion=0.2.0` 覆盖。输入必须经过 Release 构建、windeployqt 和测试，不能包含个人历史或配置。
+默认输入为 `dist/ClipboardHistory-0.3.0-Windows-x64`。更换运行库目录时传入 `/DPackageDir="绝对路径"`，版本可用 `/DAppVersion=0.3.0` 覆盖。输入必须经过 Release 构建、windeployqt 和测试，不能包含个人历史或配置。
 
-输出：`dist/ClipboardHistory-0.2.0-Windows-x64-Setup.exe`。
+输出：`dist/ClipboardHistory-0.3.0-Windows-x64-Setup.exe`。
 
 制作输入目录时，复制 Release 的 `ClipboardHistory.exe` 和根目录 `LICENSE`，随后使用同一 Qt kit 的 `windeployqt --release --compiler-runtime --qmldir src/ui --no-translations --skip-plugin-types qmltooling` 部署。应包含 `Qt6Svg.dll`、`imageformats/qsvg.dll` 和 `iconengines/qsvgicon.dll`。安装脚本排除 QML 调试插件及仅被 3D profiler 使用的 `Qt6Quick3DUtils.dll`，主程序不使用 Qt Quick 3D。再收集所用 kit 的许可材料：
 
 ```powershell
-python packaging/windows/collect-licenses.py dist/ClipboardHistory-0.2.0-Windows-x64 --qt-docs C:/Qt/Docs/Qt-6.11.1 --mingw C:/Qt/Tools/mingw1310_64
+python packaging/windows/collect-licenses.py dist/ClipboardHistory-0.3.0-Windows-x64 --qt-docs C:/Qt/Docs/Qt-6.11.1 --mingw C:/Qt/Tools/mingw1310_64
 ```
 
 此脚本使用 Python 3 标准库，复制 Qt 许可全文、第三方组件声明以及 MinGW 运行库许可，并生成安装目录内的 `THIRD_PARTY_NOTICES.md`。更新 Qt 或应用版本时，应同步该声明内的版本和源代码下载位置。

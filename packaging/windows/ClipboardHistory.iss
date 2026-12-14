@@ -1,8 +1,8 @@
-#ifndef PackageDir
-  #define PackageDir "..\..\dist\ClipboardHistory-0.2.0-Windows-x64"
-#endif
 #ifndef AppVersion
-  #define AppVersion "0.2.0"
+  #define AppVersion "0.3.0"
+#endif
+#ifndef PackageDir
+  #define PackageDir "..\..\dist\ClipboardHistory-" + AppVersion + "-Windows-x64"
 #endif
 
 [Setup]
@@ -26,7 +26,12 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 DisableProgramGroupPage=yes
 OutputDir=..\..\dist
+VersionInfoVersion={#AppVersion}.0
+#ifdef TestAppId
+OutputBaseFilename={#TestAppId}-Setup
+#else
 OutputBaseFilename=ClipboardHistory-{#AppVersion}-Windows-x64-Setup
+#endif
 SetupIconFile=..\..\resources\app-icon.ico
 UninstallDisplayIcon={app}\ClipboardHistory.exe
 Compression=lzma2
